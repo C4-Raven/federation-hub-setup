@@ -1,0 +1,48 @@
+Federation Hub @VERSION@ -- offline install bundle for Ubuntu @SUITE@ (@ARCH@)
+===========================================================================
+
+Adds TAK Federation Hub to a C4 Raven server that has no internet access,
+and connects Raven to it. Install Raven first (the c4raven-server-offline
+bundle); this bundle does the rest.
+
+  repo/        MongoDB 8.0, mongosh, openjdk-17-jdk and everything they need
+  updater/     c4raven-updater (its install-fedhub.sh does the setup)
+  install.sh   installs from repo/ only, then sets up the hub
+  MANIFEST     exact package versions inside
+  SHA256SUMS   checksums install.sh verifies before doing anything
+
+NOT included: Federation Hub itself. It is licensed. On a connected machine,
+download takserver-fed-hub_<version>_all.deb from tak.gov and carry it over
+with this .tar. (Use the .deb, not the Docker .zip: the Docker images need
+the internet to build.)
+
+Install:
+
+  tar -xf federation-hub-offline_@VERSION@_@SUITE@_@ARCH@.tar
+  cd federation-hub-offline_@VERSION@_@SUITE@_@ARCH@
+  sudo ./install.sh
+
+Put the .deb in your ~/Downloads folder and it is picked up. If it is not
+there, install.sh asks you to put it there (then press Enter) or to type
+the path to it. Or give the path up front:
+
+  sudo ./install.sh --artifact /path/to/takserver-fed-hub_<version>_all.deb
+
+You will be asked for the hub's host: the name or IP address other servers
+(and Raven) will connect to. The hub's certificate is issued for exactly
+that, so on an offline network with no DNS give the server's IP address.
+
+When it finishes, it prints the admin console address (https://<host>:9100),
+where the fedhub-admin.p12 login certificate is, and its password file.
+Raven's admins can also download that certificate from Raven itself.
+
+Check the hub and Raven's connection later with:
+
+  sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check
+
+Upgrading Federation Hub: run install.sh again with the newer .deb.
+Re-running is always safe; it only does what is missing.
+
+Needs: an x86 CPU with AVX (in a VM, a CPU type that passes AVX through,
+e.g. Proxmox "host") -- MongoDB will not start without it. Ports 9100-9102
+are opened in ufw if ufw is on.

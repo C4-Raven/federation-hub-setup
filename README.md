@@ -34,6 +34,7 @@ presents its own admin console distinct from the main TAK Server web UI.
 - [Architecture](#architecture)
 - [Prerequisites](#prerequisites)
 - [Install](#install)
+- [Offline install](#offline-install)
 - [Verifying the install](#verifying-the-install)
 - [After install](#after-install)
 - [Federating with a partner](#federating-with-a-partner)
@@ -98,6 +99,39 @@ Each script prints what it did and what's next. If a step fails partway
 through, don't just re-run it blind -- some of these (cert generation, the
 Mongo user) aren't cleanly re-runnable from scratch. Fix the underlying issue
 first.
+
+## Offline install
+
+For a C4 Raven server with no internet (installed from the
+`c4raven-server-offline` bundle), use the offline Federation Hub bundle
+instead of the scripts above. It carries MongoDB 8.0, mongosh, Java 17 and
+[c4raven-updater](https://github.com/C4-Raven/c4raven-updater)'s
+`install-fedhub.sh`, which sets up the certificates, MongoDB login, systemd
+unit, firewall and federation policy, and connects Raven to the hub.
+
+Federation Hub itself is licensed and **not** in the bundle: download
+`takserver-fed-hub_<version>_all.deb` from tak.gov and carry it over with the
+`.tar` for the target's Ubuntu release (noble, questing or resolute).
+
+```bash
+tar -xf federation-hub-offline_<ver>_<release>_amd64.tar
+cd federation-hub-offline_<ver>_<release>_amd64
+sudo ./install.sh            # finds the .deb in ~/Downloads, or asks for its path
+sudo ./install.sh --artifact /path/to/takserver-fed-hub_<version>_all.deb
+```
+
+It asks for the hub's host: on a network with no DNS, give the server's IP
+address. Re-running is safe; running it with a newer `.deb` upgrades the
+hub. Check it later with
+`sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check`.
+
+Building the bundles (on a connected Ubuntu machine):
+
+```bash
+VERSION=1.0.0 ./tools/build-offline.sh
+# optional: FEDHUB_DEB=/path/to/takserver-fed-hub_X_all.deb proves the bundle
+# can install it (it is never copied into the bundle)
+```
 
 ## Verifying the install
 
