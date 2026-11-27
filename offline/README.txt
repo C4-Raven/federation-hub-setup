@@ -44,5 +44,9 @@ Upgrading Federation Hub: run install.sh again with the newer .deb.
 Re-running is always safe; it only does what is missing.
 
 Needs: an x86 CPU with AVX (in a VM, a CPU type that passes AVX through,
-e.g. Proxmox "host") -- MongoDB will not start without it. Ports 9100-9102
-are opened in ufw if ufw is on.
+e.g. Proxmox "host") -- MongoDB will not start without it; install.sh checks
+first. Ports 9100-9102 are opened in ufw if ufw is on.
+
+Ubuntu 26.04 (and any Linux 6.19-7.0.13 kernel): MongoDB 8 refuses to start
+on these kernels. The installer adds a mongod setting that lets it start
+(/etc/systemd/system/mongod.service.d/raven-kernel-rseq.conf).

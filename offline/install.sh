@@ -89,6 +89,18 @@ fi
 echo "Checking the bundle is intact..."
 (cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
 
+# MongoDB 5+ needs AVX on x86 and dies at start without it; check before
+# installing 1.7 GB of packages. (MongoDB 8's refusal of Linux 6.19-7.0.13
+# kernels, e.g. Ubuntu 26.04's, is handled by install-fedhub.sh with a mongod
+# drop-in.)
+if [ "@ARCH@" = amd64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo 2>/dev/null && ! grep -qw avx /proc/cpuinfo; then
+  echo "This CPU has no AVX (as the operating system sees it), and MongoDB, which" >&2
+  echo "Federation Hub needs, will not start without it. In a VM, use a CPU type that" >&2
+  echo "passes AVX through (Proxmox: Processors > Type = host), reboot, and re-run." >&2
+  echo "Nothing was changed." >&2
+  exit 1
+fi
+
 # --- the TAK.gov Federation Hub .deb ---------------------------------------
 is_hub_deb() { [ "$(dpkg-deb -f "$1" Package 2>/dev/null || true)" = takserver-fed-hub ]; }
 
