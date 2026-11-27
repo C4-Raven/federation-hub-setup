@@ -112,6 +112,8 @@ unit, firewall and federation policy, and connects Raven to the hub.
 Federation Hub itself is licensed and **not** in the bundle: download
 `takserver-fed-hub_<version>_all.deb` from tak.gov and carry it over with the
 `.tar` for the target's Ubuntu release (noble, questing or resolute).
+The bundles carry the same version as the Raven release they go with, and are
+attached to that Raven release as well as published here.
 
 ```bash
 tar -xf federation-hub-offline_<ver>_<release>_amd64.tar
@@ -128,7 +130,7 @@ hub. Check it later with
 Building the bundles (on a connected Ubuntu machine):
 
 ```bash
-VERSION=1.0.0 ./tools/build-offline.sh
+VERSION=2.5.23 ./tools/build-offline.sh   # use the Raven release's version
 # optional: FEDHUB_DEB=/path/to/takserver-fed-hub_X_all.deb proves the bundle
 # can install it (it is never copied into the bundle)
 ```

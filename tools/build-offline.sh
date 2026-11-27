@@ -4,7 +4,7 @@
 # package itself (download takserver-fed-hub_<ver>_all.deb from tak.gov and
 # carry it over next to the bundle).
 #
-#   VERSION=1.0.0 ./tools/build-offline.sh
+#   VERSION=2.5.23 ./tools/build-offline.sh   # the Raven release it goes with
 #
 # Output, in $BUILD_DIR (default ./build):
 #   federation-hub-offline_<ver>_<suite>_<arch>.tar   one per SUITES entry
@@ -19,7 +19,7 @@
 #   install.sh installs from repo/ only, then runs install-fedhub.sh
 #
 # Settings (environment):
-#   VERSION        bundle version (required)
+#   VERSION        bundle version (required): the Raven release version
 #   SUITES         Ubuntu releases (default: noble questing resolute)
 #   TARGET_ARCH    amd64 (default: this machine) or arm64
 #   UPDATER_REPO   c4raven-updater git URL or local path (default: GitHub)
@@ -34,7 +34,7 @@
 # is touched (apt works in a private root under $BUILD_DIR).
 set -euo pipefail
 
-: "${VERSION:?Set VERSION, e.g. VERSION=1.0.0 ./tools/build-offline.sh}"
+: "${VERSION:?Set VERSION to the Raven release, e.g. VERSION=2.5.23 ./tools/build-offline.sh}"
 case "$VERSION" in
   *[!A-Za-z0-9.+~-]*) echo "error: VERSION may only hold letters, digits and . + ~ -" >&2; exit 1 ;;
 esac
