@@ -127,13 +127,29 @@ address. Re-running is safe; running it with a newer `.deb` upgrades the
 hub. Check it later with
 `sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check`.
 
+On a VM whose processor type has no AVX (in Proxmox, anything but "host" may
+not), current MongoDB can't run. The bundle then uses the MongoDB 4.4 it
+carries, in a Podman container. 4.4 no longer gets security fixes; it only
+accepts connections from that machine, with a password.
+
+**Rocky, Alma and RHEL 9** have their own bundle,
+`federation-hub-offline_<ver>_el9_x86_64.tar`. It needs the Federation Hub
+**Docker** release (`.zip`) from tak.gov, and runs it with Podman:
+
+```bash
+sudo ./install-el9.sh        # finds the .zip in ~/Downloads, or asks for its path
+```
+
 Building the bundles (on a connected Ubuntu machine):
 
 ```bash
-VERSION=2.5.23 ./tools/build-offline.sh   # use the Raven release's version
+VERSION=2.5.24 ./tools/build-offline.sh   # use the Raven release's version
 # optional: FEDHUB_DEB=/path/to/takserver-fed-hub_X_all.deb proves the bundle
 # can install it (it is never copied into the bundle)
 ```
+
+The EL9 bundle is built on Rocky, Alma or RHEL 9 (a container is fine):
+`VERSION=2.5.24 ./tools/build-offline-el9.sh`.
 
 ## Verifying the install
 

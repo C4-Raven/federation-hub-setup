@@ -16,6 +16,8 @@
 #   updater/   a snapshot of c4raven-updater -- its install-fedhub.sh does the
 #              certificates, MongoDB login, systemd unit, firewall, the
 #              federation policy and the Raven wiring, exactly as online
+#   images/    (amd64) MongoDB 4.4 as a container image, for CPUs without AVX,
+#              which can't run MongoDB 8; repo/ has Podman to run it
 #   install.sh installs from repo/ only, then runs install-fedhub.sh
 #
 # Settings (environment):
@@ -29,7 +31,8 @@
 #                  is NEVER put in the bundle.
 #   BUILD_DIR      output folder (default: ./build)
 #
-# Needs: git, curl, gpg, apt-get, apt-ftparchive, dpkg-deb, sha256sum, tar.
+# Needs: git, curl, gpg, apt-get, apt-ftparchive, dpkg-deb, sha256sum, tar; for
+# amd64 also skopeo.
 # Runs as a normal user; nothing on the build machine's own apt/dpkg state
 # is touched (apt works in a private root under $BUILD_DIR).
 set -euo pipefail
@@ -54,6 +57,9 @@ MONGO_KEY_FPR=4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05
 # What install.sh installs before install-fedhub.sh runs. openjdk-17-jdk is
 # what the takserver-fed-hub package Depends on (5.x).
 PACKAGES="mongodb-org mongodb-mongosh openjdk-17-jdk"
+# For x86 CPUs without AVX (offline/install.sh installs these instead of MongoDB).
+MONGO44_IMAGE=docker.io/library/mongo:4.4
+[ "$TARGET_ARCH" != amd64 ] || PACKAGES="$PACKAGES podman crun netavark aardvark-dns"
 
 case "$TARGET_ARCH" in
   amd64) UBUNTU_MIRROR="${UBUNTU_MIRROR:-http://archive.ubuntu.com/ubuntu/}"
@@ -74,7 +80,7 @@ WORK="$BUILD_DIR/offline-work"
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
-for t in git curl gpg apt-get apt-ftparchive dpkg-deb sha256sum tar gzip; do
+for t in git curl gpg apt-get apt-ftparchive dpkg-deb sha256sum tar gzip $([ "$TARGET_ARCH" = amd64 ] && echo skopeo); do
   command -v "$t" >/dev/null 2>&1 || die "missing build tool: $t"
 done
 if [ -n "$FEDHUB_DEB" ]; then
@@ -93,11 +99,20 @@ git clone --quiet "$UPDATER_REPO" "$WORK/updater-src"
 [ -z "$UPDATER_REF" ] || git -C "$WORK/updater-src" checkout --quiet "$UPDATER_REF"
 UPDATER_SHA=$(git -C "$WORK/updater-src" rev-parse --short HEAD)
 UPDATER_DESC=$(git -C "$WORK/updater-src" log -1 --format='%h %s')
-[ -f "$WORK/updater-src/install-fedhub.sh" ] || die "$UPDATER_REPO has no install-fedhub.sh"
+[ -f "$WORK/updater-src/lib/fedhub_engine.sh" ] || die "$UPDATER_REPO has no lib/fedhub_engine.sh (older than 2.5.24?)"
 mkdir -p "$WORK/updater"
 # Tracked files only: no .git, no local leftovers.
 git -C "$WORK/updater-src" archive HEAD | tar -x -C "$WORK/updater"
 echo "  $UPDATER_DESC"
+
+# --- MongoDB 4.4 image -------------------------------------------------------
+if [ "$TARGET_ARCH" = amd64 ]; then
+  log "MongoDB 4.4 image, for CPUs without AVX"
+  mkdir -p "$WORK/images"
+  f="$WORK/images/$(tr '/:' '__' <<< "$MONGO44_IMAGE").tar"
+  skopeo --insecure-policy --override-arch amd64 copy -q "docker://$MONGO44_IMAGE" "docker-archive:$f.part:$MONGO44_IMAGE"
+  gzip -c "$f.part" > "$f"; rm "$f.part"
+fi
 
 # --- MongoDB signing key ----------------------------------------------------
 log "MongoDB $MONGO_VER signing key"
@@ -179,6 +194,7 @@ EOF
     || { tail -30 "$T/simulate.log" >&2; die "the $suite bundle is missing packages"; }
 
   cp -a "$WORK/updater" "$B/$name/updater"
+  [ ! -d "$WORK/images" ] || cp -a "$WORK/images" "$B/$name/images"
   local f
   for f in install.sh README.txt; do
     sed -e "s/@SUITE@/$suite/g" -e "s/@VERSION@/$VERSION/g" -e "s/@ARCH@/$TARGET_ARCH/g" \

@@ -1,0 +1,51 @@
+#!/bin/bash
+# Offline Federation Hub installer @VERSION@ for Rocky / Alma / RHEL 9 (@ARCH@).
+#
+#   sudo ./install-el9.sh [--artifact /path/to/the-federation-hub-docker-release.zip] [--host NAME] [--yes]
+#
+# Installs TAK Federation Hub next to an existing C4 Raven server and connects
+# Raven to it, with no internet. The hub runs in Podman containers: Podman
+# comes from ./repo and the containers' base images from ./images. Federation
+# Hub itself is licensed and not in here: bring the Docker release (.zip) from
+# tak.gov. Without --artifact it is looked for in your ~/Downloads, or asked for.
+#
+# Safe to re-run: every step only does what is missing.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# install-fedhub.sh runs some steps as the raven user, who must be able to
+# enter its folder; the bundle may sit in a private home directory.
+UPDATER_DIR=/usr/local/lib/c4raven-fedhub-offline/updater
+
+case "${1:-}" in -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+if [ "$(id -u)" != 0 ]; then echo "Run as root: sudo $0 $*" >&2; exit 1; fi
+# shellcheck source=/dev/null
+. /etc/os-release
+case " ${ID:-} ${ID_LIKE:-} " in *" rhel "*) el=${VERSION_ID%%.*} ;; *) el="" ;; esac
+if [ "$el" != 9 ] || [ "$(uname -m)" != "@ARCH@" ]; then
+  echo "This bundle is for Rocky / Alma / RHEL 9 on @ARCH@; this is ${PRETTY_NAME:-unknown} on $(uname -m)." >&2
+  exit 1
+fi
+if [ ! -d /opt/raven ] && [ ! -d /crw/raven ] && [ -z "${RAVEN_HOME:-}" ]; then
+  echo "C4 Raven is not installed here. Install Raven first, then run this again. Nothing was changed." >&2
+  exit 1
+fi
+
+echo "Checking the bundle is intact..."
+(cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
+
+export RAVEN_OFFLINE_INSTALL=1 RAVEN_FEDHUB_IMAGES="$HERE/images" RAVEN_FEDHUB_ENGINE=podman
+if ! command -v podman >/dev/null || ! command -v unzip >/dev/null; then
+  echo "Installing Podman from the bundle..."
+  dnf install -y -q --disablerepo='*' --repofrompath="fedhub-offline,file://$HERE/repo" --enablerepo=fedhub-offline \
+    --nogpgcheck --setopt=install_weak_deps=False podman unzip
+fi
+
+rm -rf "$UPDATER_DIR.new"
+mkdir -p "$(dirname "$UPDATER_DIR")"
+cp -r "$HERE/updater" "$UPDATER_DIR.new"
+chmod -R u=rwX,go=rX "$UPDATER_DIR.new"
+rm -rf "$UPDATER_DIR"
+mv "$UPDATER_DIR.new" "$UPDATER_DIR"
+cd "$UPDATER_DIR"
+exec bash ./install-fedhub.sh "$@"

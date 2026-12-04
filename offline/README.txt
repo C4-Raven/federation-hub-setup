@@ -6,6 +6,7 @@ and connects Raven to it. Install Raven first (the c4raven-server-offline
 bundle); this bundle does the rest.
 
   repo/        MongoDB 8.0, mongosh, openjdk-17-jdk and everything they need
+  images/      MongoDB 4.4, for CPUs without AVX (amd64)
   updater/     c4raven-updater (its install-fedhub.sh does the setup)
   install.sh   installs from repo/ only, then sets up the hub
   MANIFEST     exact package versions inside
@@ -43,9 +44,11 @@ Check the hub and Raven's connection later with:
 Upgrading Federation Hub: run install.sh again with the newer .deb.
 Re-running is always safe; it only does what is missing.
 
-Needs: an x86 CPU with AVX (in a VM, a CPU type that passes AVX through,
-e.g. Proxmox "host") -- MongoDB will not start without it; install.sh checks
-first. Ports 9100-9102 are opened in ufw if ufw is on.
+Virtual machines: current MongoDB needs a CPU with AVX. Where there is none (in
+Proxmox: a processor type other than "host"), the installer uses MongoDB 4.4 in
+a Podman container instead. It works with the hub but no longer gets security
+fixes; it only accepts connections from this machine, with a password.
+Ports 9100-9102 are opened in ufw if ufw is on.
 
 Ubuntu 26.04 (and any Linux 6.19-7.0.13 kernel): MongoDB 8 refuses to start
 on these kernels. The installer adds a mongod setting that lets it start

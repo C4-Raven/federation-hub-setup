@@ -89,17 +89,22 @@ fi
 echo "Checking the bundle is intact..."
 (cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
 
-# MongoDB 5+ needs AVX on x86 and dies at start without it; check before
-# installing 1.7 GB of packages. (MongoDB 8's refusal of Linux 6.19-7.0.13
-# kernels, e.g. Ubuntu 26.04's, is handled by install-fedhub.sh with a mongod
-# drop-in.)
-if [ "@ARCH@" = amd64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo 2>/dev/null && ! grep -qw avx /proc/cpuinfo; then
-  echo "This CPU has no AVX (as the operating system sees it), and MongoDB, which" >&2
-  echo "Federation Hub needs, will not start without it. In a VM, use a CPU type that" >&2
-  echo "passes AVX through (Proxmox: Processors > Type = host), reboot, and re-run." >&2
-  echo "Nothing was changed." >&2
-  exit 1
+# MongoDB 5+ needs AVX on x86 and dies at start without it. install-fedhub.sh
+# then uses MongoDB 4.4 in a container, from ./images, so Podman is installed
+# instead of MongoDB (unless a container engine is already here). A hub that
+# already uses 4.4 keeps it on any CPU. (MongoDB 8's refusal of Linux
+# 6.19-7.0.13 kernels, e.g. Ubuntu 26.04's, is handled by install-fedhub.sh.)
+if [ -e /var/lib/fedhub-mongodb44/db/WiredTiger ] \
+   || { [ "@ARCH@" = amd64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo 2>/dev/null && ! grep -qw avx /proc/cpuinfo \
+        && ! systemctl is-active --quiet mongod; }; then
+  echo "The hub's database will be MongoDB 4.4 in a container (this CPU has no AVX, or the hub already uses it)."
+  PACKAGES=(openjdk-17-jdk)
+  # Snap's Docker can't be used: it can't mount the database folder.
+  case "$(command -v podman || command -v docker || true)" in
+    ""|/snap/*) PACKAGES+=(podman crun netavark aardvark-dns) ;;
+  esac
 fi
+export RAVEN_FEDHUB_IMAGES="$HERE/images"
 
 # --- the TAK.gov Federation Hub .deb ---------------------------------------
 is_hub_deb() { [ "$(dpkg-deb -f "$1" Package 2>/dev/null || true)" = takserver-fed-hub ]; }
@@ -212,7 +217,7 @@ APT=(apt-get
   -o APT::Sandbox::User=root)
 
 echo
-echo "Installing MongoDB, mongosh, Java 17 and Federation Hub $(dpkg-deb -f "$ARTIFACT" Version) from the bundle..."
+echo "Installing ${PACKAGES[*]} and Federation Hub $(dpkg-deb -f "$ARTIFACT" Version) from the bundle..."
 "${APT[@]}" update -q
 DEBIAN_FRONTEND=noninteractive "${APT[@]}" install -y -q --no-install-recommends \
   "${PACKAGES[@]}" "$ARTIFACT" || {
