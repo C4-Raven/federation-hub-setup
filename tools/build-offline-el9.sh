@@ -40,9 +40,11 @@ git -C "$WORK/src" archive HEAD | tar -x -C "$B/updater"
 
 # Everything podman and unzip need, whatever the target has installed: dnf
 # there takes only what is missing.
+# container-selinux by name: podman only asks for it where SELinux is
+# installed, which a build container is not.
 echo "==> packages"
 dnf download -q --resolve --alldeps --setopt=install_weak_deps=False --arch "$ARCH" --arch noarch \
-  --destdir "$B/repo" podman unzip
+  --destdir "$B/repo" podman unzip container-selinux selinux-policy-targeted
 bash "$HERE/tools/verify-rpms.sh" "$B/repo" "$HERE/tools/keys" || die "the packages were not used."
 createrepo_c -q "$B/repo"
 
