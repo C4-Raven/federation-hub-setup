@@ -34,6 +34,19 @@ fi
 echo "Checking the bundle is intact..."
 (cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
 
+# A database from MongoDB 5+ on a CPU without AVX: stop before anything is
+# installed (install-fedhub.sh checks the same).
+if [ "${RAVEN_FEDHUB_NEW_DATABASE:-0}" != 1 ] && [ -e /var/lib/fedhub-docker-mongodb/WiredTiger ] && [ ! -e /var/lib/fedhub-mongodb44/db/WiredTiger ] \
+   && [ "@ARCH@" = x86_64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo && ! grep -qw avx /proc/cpuinfo; then
+  echo "Federation Hub's database in /var/lib/fedhub-docker-mongodb was made by MongoDB 5 or newer," >&2
+  echo "which needs a CPU with AVX, and this CPU has none. Set the VM's CPU type to" >&2
+  echo "\"host\" (or any type that passes AVX through), start it again and re-run." >&2
+  echo "Or leave that database where it is and start with a new, empty one:" >&2
+  echo "  sudo RAVEN_FEDHUB_NEW_DATABASE=1 $0" >&2
+  echo "Nothing was changed." >&2
+  exit 1
+fi
+
 export RAVEN_OFFLINE_INSTALL=1 RAVEN_FEDHUB_IMAGES="$HERE/images" RAVEN_FEDHUB_ENGINE=podman
 if ! command -v podman >/dev/null || ! command -v unzip >/dev/null; then
   echo "Installing Podman from the bundle..."

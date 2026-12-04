@@ -89,6 +89,19 @@ fi
 echo "Checking the bundle is intact..."
 (cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
 
+# A database from MongoDB 5+ on a CPU without AVX: stop before anything is
+# installed (install-fedhub.sh checks the same).
+if [ "${RAVEN_FEDHUB_NEW_DATABASE:-0}" != 1 ] && [ -e /var/lib/mongodb/WiredTiger ] && [ ! -e /var/lib/fedhub-mongodb44/db/WiredTiger ] \
+   && [ "@ARCH@" = amd64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo && ! grep -qw avx /proc/cpuinfo && ! systemctl is-active --quiet mongod; then
+  echo "Federation Hub's database in /var/lib/mongodb was made by MongoDB 5 or newer," >&2
+  echo "which needs a CPU with AVX, and this CPU has none. Set the VM's CPU type to" >&2
+  echo "\"host\" (or any type that passes AVX through), start it again and re-run." >&2
+  echo "Or leave that database where it is and start with a new, empty one:" >&2
+  echo "  sudo RAVEN_FEDHUB_NEW_DATABASE=1 $0" >&2
+  echo "Nothing was changed." >&2
+  exit 1
+fi
+
 # MongoDB 5+ needs AVX on x86 and dies at start without it. install-fedhub.sh
 # then uses MongoDB 4.4 in a container, from ./images, so Podman is installed
 # instead of MongoDB (unless a container engine is already here). A hub that
