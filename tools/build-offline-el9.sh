@@ -38,15 +38,19 @@ git clone --quiet "$UPDATER_REPO" "$WORK/src"
 [ -f "$WORK/src/lib/fedhub_engine.sh" ] || die "this c4raven-updater has no Podman support (lib/fedhub_engine.sh)"
 git -C "$WORK/src" archive HEAD | tar -x -C "$B/updater"
 
-# Everything podman and unzip need, whatever the target has installed: dnf
-# there takes only what is missing.
-# container-selinux by name: podman only asks for it where SELinux is
-# installed, which a build container is not.
+# Everything podman and unzip need, worked out for an empty system that has
+# SELinux: some packages (container-selinux, passt-selinux) are only asked for
+# there, and a build container has none. dnf on the target takes what is missing.
 echo "==> packages"
-dnf download -q --resolve --alldeps --setopt=install_weak_deps=False --arch "$ARCH" --arch noarch \
-  --destdir "$B/repo" podman unzip container-selinux selinux-policy-targeted
+PKGS=(podman unzip selinux-policy-targeted)
+dnf install -y -q --installroot="$WORK/root" --releasever=9 --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
+  --downloadonly --downloaddir="$B/repo" "${PKGS[@]}"
 bash "$HERE/tools/verify-rpms.sh" "$B/repo" "$HERE/tools/keys" || die "the packages were not used."
 createrepo_c -q "$B/repo"
+# The bundle must be enough on its own.
+dnf install -y -q --installroot="$WORK/root2" --releasever=9 --setopt=install_weak_deps=False --nogpgcheck --downloadonly \
+  --disablerepo='*' --repofrompath="bundle,file://$B/repo" --enablerepo=bundle "${PKGS[@]}" >/dev/null \
+  || die "the packages in the bundle can't be installed without the internet"
 
 echo "==> container images"
 if [ -n "${FEDHUB_ZIP:-}" ]; then
