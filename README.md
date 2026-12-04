@@ -134,7 +134,8 @@ accepts connections from that machine, with a password.
 
 **Rocky, Alma and RHEL 9** have their own bundle,
 `federation-hub-offline_<ver>_el9_x86_64.tar`. It needs the Federation Hub
-**Docker** release (`.zip`) from tak.gov, and runs it with Podman:
+**Docker** release (`.zip`) from tak.gov, and runs it with Podman (or with Docker,
+where that is already installed):
 
 ```bash
 sudo ./install-el9.sh        # finds the .zip in ~/Downloads, or asks for its path
@@ -148,7 +149,7 @@ VERSION=2.5.24 ./tools/build-offline.sh   # use the Raven release's version
 # can install it (it is never copied into the bundle)
 ```
 
-The EL9 bundle is built on Rocky, Alma or RHEL 9 (a container is fine):
+The EL9 bundle is built on Rocky 9 (a container is fine):
 `VERSION=2.5.24 ./tools/build-offline-el9.sh`.
 
 ## Verifying the install

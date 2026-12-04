@@ -4,10 +4,11 @@
 #   sudo ./install-el9.sh [--artifact /path/to/the-federation-hub-docker-release.zip] [--host NAME] [--yes]
 #
 # Installs TAK Federation Hub next to an existing C4 Raven server and connects
-# Raven to it, with no internet. The hub runs in Podman containers: Podman
-# comes from ./repo and the containers' base images from ./images. Federation
-# Hub itself is licensed and not in here: bring the Docker release (.zip) from
-# tak.gov. Without --artifact it is looked for in your ~/Downloads, or asked for.
+# Raven to it, with no internet. The hub runs in Podman containers (or Docker,
+# where that is already installed): Podman comes from ./repo and the
+# containers' base images from ./images. Federation Hub itself is licensed and
+# not in here: bring the Docker release (.zip) from tak.gov. Without --artifact
+# it is looked for in your ~/Downloads, or asked for.
 #
 # Safe to re-run: every step only does what is missing.
 set -euo pipefail
@@ -47,11 +48,16 @@ if [ "${RAVEN_FEDHUB_NEW_DATABASE:-0}" != 1 ] && [ -e /var/lib/fedhub-docker-mon
   exit 1
 fi
 
-export RAVEN_OFFLINE_INSTALL=1 RAVEN_FEDHUB_IMAGES="$HERE/images" RAVEN_FEDHUB_ENGINE=podman
-if ! command -v podman >/dev/null || ! command -v unzip >/dev/null; then
-  echo "Installing Podman from the bundle..."
+export RAVEN_OFFLINE_INSTALL=1 RAVEN_FEDHUB_IMAGES="$HERE/images"
+# An existing hub keeps its engine (install-fedhub.sh sees to it), so Podman is
+# only installed where there is no Docker.
+PACKAGES=()
+command -v podman >/dev/null || command -v docker >/dev/null || PACKAGES+=(podman)
+command -v unzip >/dev/null || PACKAGES+=(unzip)
+if [ "${#PACKAGES[@]}" -gt 0 ]; then
+  echo "Installing ${PACKAGES[*]} from the bundle..."
   dnf install -y -q --disablerepo='*' --repofrompath="fedhub-offline,file://$HERE/repo" --enablerepo=fedhub-offline \
-    --nogpgcheck --setopt=install_weak_deps=False podman unzip
+    --nogpgcheck --setopt=install_weak_deps=False "${PACKAGES[@]}"
 fi
 
 rm -rf "$UPDATER_DIR.new"

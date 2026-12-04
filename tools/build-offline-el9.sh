@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds the offline Federation Hub bundle for Rocky / Alma / RHEL 9. Run it ON
-# such a system (a VM or a container is fine), with internet:
+# Builds the offline Federation Hub bundle for Rocky / Alma / RHEL 9. Run it on
+# Rocky 9 (a VM or a container is fine; the packages must be signed by Rocky),
+# with internet:
 #
 #   dnf install -y git-core createrepo_c skopeo dnf-plugins-core
 #   VERSION=2.5.24 ./tools/build-offline-el9.sh
@@ -20,7 +21,7 @@ UPDATER_REPO="${UPDATER_REPO:-https://github.com/C4-Raven/c4raven-updater.git}"
 UPDATER_REF="${UPDATER_REF:-}"
 BASE_IMAGES="${BASE_IMAGES:-eclipse-temurin:17-jammy mongo:6.0}"
 die() { echo "error: $*" >&2; exit 1; }
-for t in git dnf createrepo_c skopeo sha256sum tar; do command -v "$t" >/dev/null || die "missing build tool: $t"; done
+for t in git rpmkeys dnf createrepo_c skopeo sha256sum tar; do command -v "$t" >/dev/null || die "missing build tool: $t"; done
 grep -q 'PLATFORM_ID="platform:el9"' /etc/os-release || die "run this on Rocky / Alma / RHEL 9"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,7 +43,7 @@ git -C "$WORK/src" archive HEAD | tar -x -C "$B/updater"
 echo "==> packages"
 dnf download -q --resolve --alldeps --setopt=install_weak_deps=False --arch "$ARCH" --arch noarch \
   --destdir "$B/repo" podman unzip
-rpm -K "$B"/repo/*.rpm | grep -v ': digests signatures OK$' && die "packages with bad signatures (above)"
+bash "$HERE/tools/verify-rpms.sh" "$B/repo" "$HERE/tools/keys" || die "the packages were not used."
 createrepo_c -q "$B/repo"
 
 echo "==> container images"
