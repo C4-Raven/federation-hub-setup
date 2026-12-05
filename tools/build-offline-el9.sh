@@ -70,7 +70,10 @@ for i in $BASE_IMAGES mongo:4.4; do
   case "$i" in */*) ;; *) i="docker.io/library/$i" ;; esac
   f="$B/images/$(tr '/:' '__' <<< "$i").tar"
   [ -f "$f" ] && continue
-  skopeo copy -q "docker://$i" "docker-archive:$f.part:$i"
+  src=$i
+  # Pulled by digest (KEEP IN STEP with FEDHUB_MONGO44_DIGEST in the updater), saved under the tag.
+  [ "$i" != docker.io/library/mongo:4.4 ] || src=docker.io/library/mongo@sha256:4be76f674fc4b27859816811b8baa3c51830eb1dbf4ca81a51e26b79edd662ef
+  skopeo copy -q "docker://$src" "docker-archive:$f.part:$i"
   gzip -c "$f.part" > "$f"; rm "$f.part"   # podman and docker load read gzip
   echo "  $i"
 done

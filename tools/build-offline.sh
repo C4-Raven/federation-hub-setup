@@ -59,6 +59,8 @@ MONGO_KEY_FPR=4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05
 PACKAGES="mongodb-org mongodb-mongosh openjdk-17-jdk"
 # For x86 CPUs without AVX (offline/install.sh installs these instead of MongoDB).
 MONGO44_IMAGE=docker.io/library/mongo:4.4
+# Pulled by digest (KEEP IN STEP with FEDHUB_MONGO44_DIGEST in the updater), saved under the tag.
+MONGO44_DIGEST=sha256:4be76f674fc4b27859816811b8baa3c51830eb1dbf4ca81a51e26b79edd662ef
 [ "$TARGET_ARCH" != amd64 ] || PACKAGES="$PACKAGES podman crun netavark aardvark-dns"
 
 case "$TARGET_ARCH" in
@@ -110,7 +112,7 @@ if [ "$TARGET_ARCH" = amd64 ]; then
   log "MongoDB 4.4 image, for CPUs without AVX"
   mkdir -p "$WORK/images"
   f="$WORK/images/$(tr '/:' '__' <<< "$MONGO44_IMAGE").tar"
-  skopeo --insecure-policy --override-arch amd64 copy -q "docker://$MONGO44_IMAGE" "docker-archive:$f.part:$MONGO44_IMAGE"
+  skopeo --insecure-policy --override-arch amd64 copy -q "docker://${MONGO44_IMAGE%:*}@$MONGO44_DIGEST" "docker-archive:$f.part:$MONGO44_IMAGE"
   gzip -c "$f.part" > "$f"; rm "$f.part"
 fi
 
