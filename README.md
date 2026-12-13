@@ -125,6 +125,12 @@ the hub needs (MongoDB, Java, Podman, the setup scripts). Federation Hub
 itself is the TAK.gov Federation Hub file. It is licensed, so you download
 it from TAK.gov yourself.
 
+> **On Rocky, download the `.rpm`, not the `_all` file.** TAK.gov's
+> `takserver-fed-hub_<ver>_all.zip` holds only the Ubuntu `.deb`, which Rocky
+> can't install. Versions 5.8 and 5.9 both work; 5.9 needs Java 25, which
+> the bundle includes (the installer picks the Java each version was built
+> for).
+
 Pick the bundles made for the server (not for the computer you download on).
 `<system>` in the file name tells you which:
 
