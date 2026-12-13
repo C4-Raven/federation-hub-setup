@@ -146,9 +146,9 @@ Federation Hub bundle with the same `<ver>` as the Raven server bundle.
 3. **On the server**, copy both into `~/Downloads`.
 4. **Run one command** (below).
 
-If the Federation Hub bundle is already in `~/Downloads` when you install the
-Raven server bundle, the Raven installer finds it and runs it for you, so you
-can skip step 4.
+Tip: copy the Federation Hub bundle and the TAK.gov Federation Hub file into
+`~/Downloads` before step 1. The Raven server bundle's installer then finds
+the Federation Hub bundle and runs step 4 for you.
 
 #### Copy the files (step 3)
 

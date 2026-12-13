@@ -229,7 +229,12 @@ fi
 # --- packages from ./repo only ------------------------------------------------
 PACKAGES=()
 add_podman() {
-  command -v podman >/dev/null || command -v docker >/dev/null || PACKAGES+=(podman aardvark-dns)
+  if command -v podman >/dev/null; then
+    # Container names on podman networks (install-fedhub.sh would ask the internet for it).
+    [ -x /usr/libexec/podman/aardvark-dns ] || PACKAGES+=(aardvark-dns)
+  elif ! command -v docker >/dev/null; then
+    PACKAGES+=(podman aardvark-dns)
+  fi
 }
 if [ "$FORM" = zip ]; then
   add_podman

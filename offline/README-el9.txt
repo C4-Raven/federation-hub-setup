@@ -24,8 +24,8 @@ Steps:
        cd ~/Downloads && tar -xf federation-hub-offline_*_el9_@ARCH@.tar
        cd federation-hub-offline_*_el9_@ARCH@/ && sudo ./install-el9.sh
 
-If the Federation Hub bundle is in ~/Downloads when you install the Raven
-server bundle, the Raven installer finds it and runs it for you.
+Tip: copy both files into ~/Downloads before step 1. The Raven server
+bundle's installer then finds the Federation Hub bundle and runs step 4 for you.
 
 The installer finds the TAK.gov Federation Hub file in ~/Downloads. If it is
 missing, it tells you so and waits: copy it there and press Enter, or type its
