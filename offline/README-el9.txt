@@ -11,6 +11,10 @@ connects Raven to it. Install Raven first; this bundle does the rest.
   MANIFEST         what is inside
   SHA256SUMS       checksums install-el9.sh verifies before doing anything
 
+THIS .tar IS NOT FEDERATION HUB. You need two files:
+  1. this .tar (Podman, container images and the setup scripts), and
+  2. the Federation Hub Docker release (.zip) from tak.gov (Federation Hub itself).
+
 NOT included: Federation Hub itself. It is licensed. On a connected machine,
 download the Federation Hub DOCKER release (.zip) from tak.gov and carry it
 over with this .tar. (The .deb is for Ubuntu and Debian.)

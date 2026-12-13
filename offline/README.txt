@@ -12,6 +12,10 @@ bundle); this bundle does the rest.
   MANIFEST     exact package versions inside
   SHA256SUMS   checksums install.sh verifies before doing anything
 
+THIS .tar IS NOT FEDERATION HUB. You need two files:
+  1. this .tar (MongoDB, Java and the setup scripts), and
+  2. takserver-fed-hub_<version>_all.deb from tak.gov (Federation Hub itself).
+
 NOT included: Federation Hub itself. It is licensed. On a connected machine,
 download takserver-fed-hub_<version>_all.deb from tak.gov and carry it over
 with this .tar. (Use the .deb, not the Docker .zip: the Docker images need
