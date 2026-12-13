@@ -37,7 +37,7 @@ It asks for the hub's address: the name or IP address Raven and other servers
 will use. With no DNS, type the server's IP address.
 
 What is in here:
-  repo/            MongoDB 8.0, mongosh, Java 17, Podman, unzip and what they need
+  repo/            MongoDB 8.0, mongosh, Java 17 and 25, Podman, unzip and what they need
   images/          MongoDB 4.4 and the base images for the Docker .zip's containers
   updater/         c4raven-updater (its install-fedhub.sh does the set-up)
   install-el9.sh   installs from this folder only, then sets up the hub

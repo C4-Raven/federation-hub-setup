@@ -64,7 +64,7 @@ got=$(gpg --show-keys --with-colons "$HERE/tools/keys/RPM-GPG-KEY-mongodb-server
 # some packages (container-selinux, passt-selinux) are only asked for there,
 # and a build container has none. dnf on the target takes what is missing.
 #   .zip: podman, unzip
-#   .rpm: mongodb-org, mongosh and Java 17 (headless, and the JDK: the
+#   .rpm: mongodb-org, mongosh, Java 17 for 5.8 and 25 for 5.9 (headless, and the JDK: the
 #         .deb Depends on openjdk-17-jdk, so the .rpm may ask for the JDK);
 #         semanage and matchpathcon for the database folder's SELinux label;
 #         podman for MongoDB 4.4 on CPUs without AVX
@@ -72,6 +72,7 @@ got=$(gpg --show-keys --with-colons "$HERE/tools/keys/RPM-GPG-KEY-mongodb-server
 echo "==> packages"
 PKGS=(podman aardvark-dns unzip selinux-policy-targeted
       mongodb-org mongodb-mongosh java-17-openjdk-headless java-17-openjdk-devel
+      java-25-openjdk-headless java-25-openjdk-devel
       policycoreutils-python-utils libselinux-utils)
 dnf install -y -q --installroot="$WORK/root" --releasever=9 --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
   --repofrompath="mongodb-org-$MONGO_VER,$MONGO_URL" --setopt="mongodb-org-$MONGO_VER.gpgcheck=0" \

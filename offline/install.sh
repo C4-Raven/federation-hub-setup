@@ -23,7 +23,7 @@ REPO="$HERE/repo"
 # install-fedhub.sh must run from a folder the raven user can enter (it runs
 # some steps as raven); the bundle may sit in a private home directory.
 UPDATER_DIR=/usr/local/lib/c4raven-fedhub-offline/updater
-PACKAGES=(mongodb-org mongodb-mongosh openjdk-17-jdk)
+PACKAGES=(mongodb-org mongodb-mongosh openjdk-17-jdk openjdk-25-jre-headless)
 
 ARGS=("$@")
 ARTIFACT="${RAVEN_FEDHUB_ARTIFACT:-${RAVEN_FEDHUB_DEB:-}}"
@@ -112,7 +112,7 @@ if [ -e /var/lib/fedhub-mongodb44/db/WiredTiger ] \
    || { [ "@ARCH@" = amd64 ] && grep -qE '^flags[[:space:]]*:' /proc/cpuinfo 2>/dev/null && ! grep -qw avx /proc/cpuinfo \
         && ! systemctl is-active --quiet mongod; }; then
   echo "The hub's database will be MongoDB 4.4 in a container (this CPU has no AVX, or the hub already uses it)."
-  PACKAGES=(openjdk-17-jdk)
+  PACKAGES=(openjdk-17-jdk openjdk-25-jre-headless)
   # Snap's Docker can't be used: it can't mount the database folder.
   case "$(command -v podman || command -v docker || true)" in
     ""|/snap/*) PACKAGES+=(podman crun netavark aardvark-dns) ;;

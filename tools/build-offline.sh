@@ -55,8 +55,8 @@ MONGO_SUITE="noble/mongodb-org/$MONGO_VER"
 MONGO_KEY_URL="https://pgp.mongodb.com/server-$MONGO_VER.asc"
 MONGO_KEY_FPR=4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05
 # What install.sh installs before install-fedhub.sh runs. openjdk-17-jdk is
-# what the takserver-fed-hub package Depends on (5.x).
-PACKAGES="mongodb-org mongodb-mongosh openjdk-17-jdk"
+# what takserver-fed-hub 5.8 Depends on; 5.9 is built for Java 25.
+PACKAGES="mongodb-org mongodb-mongosh openjdk-17-jdk openjdk-25-jdk"
 # For x86 CPUs without AVX (offline/install.sh installs these instead of MongoDB).
 MONGO44_IMAGE=docker.io/library/mongo:4.4
 # Pulled by digest (KEEP IN STEP with FEDHUB_MONGO44_DIGEST in the updater), saved under the tag.

@@ -41,7 +41,7 @@ fedhub-admin.p12 login certificate and its password are. Raven's admins can
 also download that certificate from Raven.
 
 What is in here:
-  repo/        MongoDB 8.0, mongosh, Java 17 and what they need
+  repo/        MongoDB 8.0, mongosh, Java 17 and 25 and what they need
   images/      MongoDB 4.4, for CPUs without AVX (amd64)
   updater/     c4raven-updater (its install-fedhub.sh does the set-up)
   install.sh   installs from this folder only, then sets up the hub

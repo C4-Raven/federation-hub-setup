@@ -250,7 +250,10 @@ else
     command -v mongod >/dev/null || PACKAGES+=(mongodb-org)
   fi
   command -v mongosh >/dev/null || PACKAGES+=(mongodb-mongosh)
-  java -version 2>&1 | grep -qE 'version "(1[7-9]|[2-9][0-9])' || PACKAGES+=(java-17-openjdk-headless)
+  # Java 17 runs 5.8, Java 25 runs 5.9: both, so install-fedhub.sh can pick
+  # the one the hub's jars were built for without a download.
+  ls -d /usr/lib/jvm/java-17-openjdk* >/dev/null 2>&1 || PACKAGES+=(java-17-openjdk-headless)
+  ls -d /usr/lib/jvm/java-25-openjdk* >/dev/null 2>&1 || PACKAGES+=(java-25-openjdk-headless)
   command -v semanage >/dev/null || PACKAGES+=(policycoreutils-python-utils)
   command -v matchpathcon >/dev/null || PACKAGES+=(libselinux-utils)
   # The package itself, in the same step, so dnf takes what it asks for from
