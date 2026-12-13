@@ -3,16 +3,23 @@
 # Rocky 9 (a VM or a container is fine; the packages must be signed by Rocky),
 # with internet:
 #
-#   dnf install -y git-core createrepo_c skopeo dnf-plugins-core
+#   dnf install -y git-core createrepo_c skopeo dnf-plugins-core gnupg2
 #   VERSION=2.5.24 ./tools/build-offline-el9.sh
 #
 # Output in $BUILD_DIR (default ./build): federation-hub-offline_<ver>_el9_<arch>.tar
 # and its .sha256. The licensed Federation Hub release is NEVER put in it.
 #
+# The bundle serves both forms of the TAK.gov Federation Hub file:
+#   the .rpm  MongoDB 8.0, mongosh and Java 17 from repo/ (MongoDB 4.4 from
+#             images/, run by Podman, on CPUs without AVX)
+#   the .zip  the Docker release, run by Podman, base images from images/
+#
 # Settings (environment): VERSION (required); UPDATER_REPO and UPDATER_REF as
 # for build-offline.sh; FEDHUB_ZIP, optional: the tak.gov Docker release this
 # bundle is for. Only the base image names are read from it, so the bundle has
-# the ones that release needs; without it BASE_IMAGES is used.
+# the ones that release needs; without it BASE_IMAGES is used. FEDHUB_RPM,
+# optional: a takserver-fed-hub .rpm to prove the bundle can install it (it is
+# never copied into the bundle).
 set -euo pipefail
 
 : "${VERSION:?Set VERSION to the Raven release, e.g. VERSION=2.5.24 ./tools/build-offline-el9.sh}"
@@ -21,8 +28,13 @@ UPDATER_REPO="${UPDATER_REPO:-https://github.com/C4-Raven/c4raven-updater.git}"
 UPDATER_REF="${UPDATER_REF:-}"
 BASE_IMAGES="${BASE_IMAGES:-eclipse-temurin:17-jammy mongo:6.0}"
 die() { echo "error: $*" >&2; exit 1; }
-for t in git rpmkeys dnf createrepo_c skopeo sha256sum tar; do command -v "$t" >/dev/null || die "missing build tool: $t"; done
+for t in git rpmkeys rpm gpg dnf createrepo_c skopeo sha256sum tar; do command -v "$t" >/dev/null || die "missing build tool: $t"; done
 grep -q 'PLATFORM_ID="platform:el9"' /etc/os-release || die "run this on Rocky / Alma / RHEL 9"
+FEDHUB_RPM="${FEDHUB_RPM:-}"
+if [ -n "$FEDHUB_RPM" ]; then
+  [ "$(rpm -qp --qf '%{NAME}' "$FEDHUB_RPM" 2>/dev/null)" = takserver-fed-hub ] || die "FEDHUB_RPM=$FEDHUB_RPM is not the takserver-fed-hub package"
+  FEDHUB_RPM=$(readlink -f "$FEDHUB_RPM")
+fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "${BUILD_DIR:=$HERE/build}"
@@ -36,21 +48,43 @@ echo "==> c4raven-updater"
 git clone --quiet "$UPDATER_REPO" "$WORK/src"
 [ -z "$UPDATER_REF" ] || git -C "$WORK/src" checkout --quiet "$UPDATER_REF"
 [ -f "$WORK/src/lib/fedhub_engine.sh" ] || die "this c4raven-updater has no Podman support (lib/fedhub_engine.sh)"
+[ -f "$WORK/src/lib/fedhub_rpm.sh" ] || die "this c4raven-updater can't install the Federation Hub .rpm (no lib/fedhub_rpm.sh)"
 git -C "$WORK/src" archive HEAD | tar -x -C "$B/updater"
 
-# Everything podman and unzip need, worked out for an empty system that has
-# SELinux: some packages (container-selinux, passt-selinux) are only asked for
-# there, and a build container has none. dnf on the target takes what is missing.
+# MongoDB's yum repository for EL9. Its key is in tools/keys, pinned: the
+# file must hold exactly this one key (KEEP IN STEP with fh_mongo_key_fpr in
+# the updater's lib/fedhub_deb.sh).
+MONGO_VER=8.0
+MONGO_KEY_FPR=4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05
+MONGO_URL="https://repo.mongodb.org/yum/redhat/9/mongodb-org/$MONGO_VER/$ARCH/"
+got=$(gpg --show-keys --with-colons "$HERE/tools/keys/RPM-GPG-KEY-mongodb-server-$MONGO_VER" 2>/dev/null | awk -F: '$1 == "pub" { p = 1; next } $1 == "fpr" && p { print $10; p = 0 }' | paste -sd' ')
+[ "$got" = "$MONGO_KEY_FPR" ] || die "tools/keys/RPM-GPG-KEY-mongodb-server-$MONGO_VER holds '$got', not exactly the pinned $MONGO_KEY_FPR"
+
+# Everything the hub needs, worked out for an empty system that has SELinux:
+# some packages (container-selinux, passt-selinux) are only asked for there,
+# and a build container has none. dnf on the target takes what is missing.
+#   .zip: podman, unzip
+#   .rpm: mongodb-org, mongosh and Java 17 (headless, and the JDK: the
+#         .deb Depends on openjdk-17-jdk, so the .rpm may ask for the JDK);
+#         semanage and matchpathcon for the database folder's SELinux label;
+#         podman for MongoDB 4.4 on CPUs without AVX
+# aardvark-dns (container names) is only a weak dependency of podman.
 echo "==> packages"
-PKGS=(podman unzip selinux-policy-targeted)
+PKGS=(podman aardvark-dns unzip selinux-policy-targeted
+      mongodb-org mongodb-mongosh java-17-openjdk-headless java-17-openjdk-devel
+      policycoreutils-python-utils libselinux-utils)
 dnf install -y -q --installroot="$WORK/root" --releasever=9 --setopt=install_weak_deps=False --setopt=tsflags=nodocs \
+  --repofrompath="mongodb-org-$MONGO_VER,$MONGO_URL" --setopt="mongodb-org-$MONGO_VER.gpgcheck=0" \
   --downloadonly --downloaddir="$B/repo" "${PKGS[@]}"
+# Checked here instead: every package signed by Rocky or MongoDB.
 bash "$HERE/tools/verify-rpms.sh" "$B/repo" "$HERE/tools/keys" || die "the packages were not used."
 createrepo_c -q "$B/repo"
-# The bundle must be enough on its own.
+# The bundle must be enough on its own (and for the TAK.gov .rpm, if given).
 dnf install -y -q --installroot="$WORK/root2" --releasever=9 --setopt=install_weak_deps=False --nogpgcheck --downloadonly \
-  --disablerepo='*' --repofrompath="bundle,file://$B/repo" --enablerepo=bundle "${PKGS[@]}" >/dev/null \
+  --downloaddir="$WORK/root2-dl" --disablerepo='*' --repofrompath="bundle,file://$B/repo" --enablerepo=bundle \
+  "${PKGS[@]}" ${FEDHUB_RPM:+"$FEDHUB_RPM"} >/dev/null \
   || die "the packages in the bundle can't be installed without the internet"
+rm -rf "$WORK/root" "$WORK/root2" "$WORK/root2-dl"
 
 echo "==> container images"
 if [ -n "${FEDHUB_ZIP:-}" ]; then

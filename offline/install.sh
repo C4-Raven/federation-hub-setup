@@ -1,21 +1,21 @@
 #!/bin/bash
-# Offline Federation Hub installer @VERSION@, Ubuntu @SUITE@ (@ARCH@).
+# Federation Hub bundle @VERSION@ for Ubuntu @SUITE@ (@ARCH@): offline installer.
 #
 #   sudo ./install.sh [--artifact /path/to/takserver-fed-hub_<ver>_all.deb] [--host NAME] [--yes]
 #
-# Installs TAK Federation Hub next to an existing C4 Raven server and connects
-# Raven to it, with no internet: MongoDB, mongosh and Java come from ./repo,
-# the Federation Hub package is the TAK.gov .deb you bring, and the setup
-# (certificates, MongoDB login, systemd unit, firewall, federation policy,
-# Raven's settings) is c4raven-updater's install-fedhub.sh from ./updater.
+# Adds TAK Federation Hub to a C4 Raven server with no internet, and connects
+# Raven to it. This bundle is NOT Federation Hub: it only holds what the hub
+# needs (MongoDB, mongosh and Java in ./repo, the set-up in ./updater).
+# Federation Hub itself is the TAK.gov Federation Hub file,
+# takserver-fed-hub_<ver>_all.deb, which you download from tak.gov yourself.
 #
-# Without --artifact the .deb is looked for in the invoking user's ~/Downloads;
-# if it is not there you are asked to put it there, or to type its path.
-# --host is the name or IPv4 address the hub's certificate is issued for
+# Put that file in your ~/Downloads folder and it is found. If it is not
+# there you are asked for it. --artifact gives its path instead.
+# --host is the name or IP address other servers (and Raven) connect to
 # (asked if not given and not remembered from an earlier run).
 #
-# Safe to re-run: every step only does what is missing. Running it with a
-# newer Federation Hub .deb upgrades the hub.
+# Safe to re-run: every step only does what is missing. Run it with a newer
+# TAK.gov Federation Hub file to upgrade the hub.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,13 +56,14 @@ USER_HOME=""
 # shellcheck source=/dev/null
 . /etc/os-release
 if [ "${VERSION_CODENAME:-}" != "@SUITE@" ]; then
-  echo "This bundle is for Ubuntu @SUITE@; this system is ${PRETTY_NAME:-unknown}." >&2
-  echo "Use the federation-hub-offline_@VERSION@_<release>_@ARCH@.tar built for it." >&2
+  echo "This Federation Hub bundle is for Ubuntu @SUITE@. This server is ${PRETTY_NAME:-unknown}." >&2
+  echo "Get the Federation Hub bundle made for it: federation-hub-offline_<version>_<system>.tar" >&2
+  echo "(noble = Ubuntu 24.04, questing = 25.10, resolute = 26.04, el9 = Rocky/Alma/RHEL 9)." >&2
   exit 1
 fi
 HAVE_ARCH="$(dpkg --print-architecture)"
 if [ "$HAVE_ARCH" != "@ARCH@" ]; then
-  echo "This bundle is for @ARCH@; this system is $HAVE_ARCH." >&2
+  echo "This Federation Hub bundle is for @ARCH@. This server is $HAVE_ARCH." >&2
   exit 1
 fi
 if [ ! -d /run/systemd/system ] && [ "${RAVEN_SKIP_SYSTEMD_CHECK:-0}" != 1 ]; then
@@ -73,20 +74,20 @@ fi
 # --- Raven must already be here --------------------------------------------
 pkg_ok() { dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii'; }
 if pkg_ok c4raven-tak && ! pkg_ok c4raven-server; then
-  echo "This server runs Raven on top of TAK Server (c4raven-tak). Federation there is" >&2
-  echo "TAK Server's own; this bundle is for a standalone Raven server. Nothing was changed." >&2
+  echo "This server runs Raven on top of TAK Server (c4raven-tak). There, federation is" >&2
+  echo "TAK Server's own. This bundle is for a Raven server on its own. Nothing was changed." >&2
   exit 1
 fi
 RAVEN_ACCT_HOME=$(getent passwd "${RAVEN_USER:-raven}" 2>/dev/null | cut -d: -f6 || true)
 if ! pkg_ok c4raven-server && [ ! -d /opt/raven ] && [ ! -d /crw/raven ] && [ -z "${RAVEN_HOME:-}" ] \
    && { [ -z "$RAVEN_ACCT_HOME" ] || [ "$RAVEN_ACCT_HOME" = / ] || [ ! -d "$RAVEN_ACCT_HOME" ]; }; then
-  echo "C4 Raven is not installed here (no c4raven-server package, no /opt/raven or" >&2
-  echo "/crw/raven). Install Raven first (the c4raven-server-offline bundle), then" >&2
-  echo "run this again. Nothing was changed." >&2
+  echo "C4 Raven is not installed here. Install the Raven server bundle first" >&2
+  echo "(c4raven-server-offline_<version>_@SUITE@_@ARCH@.tar), then run this again." >&2
+  echo "Nothing was changed." >&2
   exit 1
 fi
 
-echo "Checking the bundle is intact..."
+echo "Checking the Federation Hub bundle is complete..."
 (cd "$HERE" && sha256sum --quiet -c SHA256SUMS)
 
 # A database from MongoDB 5+ on a CPU without AVX: stop before anything is
@@ -159,32 +160,30 @@ TTY=/dev/tty
 if [ -z "$ARTIFACT" ]; then
   ARTIFACT=$(find_deb || true)
   if [ -n "$ARTIFACT" ]; then
-    echo "Found the Federation Hub package in $DOWNLOADS: $(basename "$ARTIFACT") ($(dpkg-deb -f "$ARTIFACT" Version))"
+    echo "Found the TAK.gov Federation Hub file in $DOWNLOADS: $(basename "$ARTIFACT") ($(dpkg-deb -f "$ARTIFACT" Version))"
   elif [ -n "$TTY" ]; then
     echo
-    echo "Federation Hub is licensed, so it is not in this bundle. Download"
-    echo "takserver-fed-hub_<version>_all.deb from tak.gov on a connected machine and"
-    echo "bring it over (USB stick or similar). Then either:"
-    echo "  - put it in $DOWNLOADS and press Enter, or"
-    echo "  - type (or drag in) the path to the .deb and press Enter."
-    echo "Type 'skip' to stop without changing anything."
+    echo "The TAK.gov Federation Hub file is missing. It is not in this bundle."
+    echo "Download takserver-fed-hub_<version>_all.deb from tak.gov on a computer"
+    echo "with internet. Copy it to $DOWNLOADS, then press Enter."
+    echo "Or type (or drag in) the path to the file and press Enter. Type 'skip' to stop."
     exec 3< "$TTY"
     while :; do
-      read -r -u 3 -p "takserver-fed-hub .deb [Enter = look in $DOWNLOADS again]: " ans || ans=skip
+      read -r -u 3 -p "TAK.gov Federation Hub file [Enter = look in $DOWNLOADS again]: " ans || ans=skip
       ans=$(clean_path "$ans")
       case "$ans" in
-        skip|q|quit) echo "Nothing was changed."; exit 2 ;;
+        skip|q|quit) echo "Stopped. Nothing was changed."; exit 2 ;;
         "")
           ARTIFACT=$(find_deb || true)
           if [ -n "$ARTIFACT" ]; then
             echo "Found: $ARTIFACT ($(dpkg-deb -f "$ARTIFACT" Version))"; break
           fi
-          echo "  No takserver-fed-hub .deb in $DOWNLOADS yet." ;;
+          echo "  Still no takserver-fed-hub_<version>_all.deb in $DOWNLOADS." ;;
         *)
           if [ ! -f "$ans" ]; then
-            echo "  No such file: $ans"
+            echo "  There is no file at $ans"
           elif ! is_hub_deb "$ans"; then
-            echo "  $ans is not the takserver-fed-hub .deb (the Docker .zip will not work offline)."
+            echo "  $ans is not the TAK.gov Federation Hub .deb (the Docker .zip does not work offline)."
           else
             ARTIFACT=$ans; break
           fi ;;
@@ -192,18 +191,20 @@ if [ -z "$ARTIFACT" ]; then
     done
     exec 3<&-
   else
-    echo "No takserver-fed-hub .deb in $DOWNLOADS and no terminal to ask on." >&2
-    echo "Put it there, or run: sudo $0 --artifact /path/to/takserver-fed-hub_<version>_all.deb" >&2
+    echo "The TAK.gov Federation Hub file is missing, and there is no terminal to ask for it." >&2
+    echo "Copy takserver-fed-hub_<version>_all.deb from tak.gov to $DOWNLOADS and run this again," >&2
+    echo "or run: sudo $0 --artifact /path/to/takserver-fed-hub_<version>_all.deb" >&2
     exit 2
   fi
 fi
 ARTIFACT=$(clean_path "$ARTIFACT")
-[ -f "$ARTIFACT" ] || { echo "No such file: $ARTIFACT" >&2; exit 1; }
+[ -f "$ARTIFACT" ] || { echo "There is no file at $ARTIFACT" >&2; exit 1; }
 ARTIFACT=$(readlink -f "$ARTIFACT")
 case "$ARTIFACT" in
-  *.zip) echo "$ARTIFACT is the Docker release. Offline, use the .deb release (takserver-fed-hub_<version>_all.deb): the Docker images would need the internet to build." >&2; exit 1 ;;
+  *.zip) echo "$ARTIFACT is the Docker .zip, which needs the internet to build. Bring takserver-fed-hub_<version>_all.deb from tak.gov instead." >&2; exit 1 ;;
+  *.rpm) echo "$ARTIFACT is the Rocky / RHEL file. On Ubuntu, bring takserver-fed-hub_<version>_all.deb from tak.gov." >&2; exit 1 ;;
 esac
-is_hub_deb "$ARTIFACT" || { echo "$ARTIFACT is not the takserver-fed-hub package." >&2; exit 1; }
+is_hub_deb "$ARTIFACT" || { echo "$ARTIFACT is not the TAK.gov Federation Hub .deb (takserver-fed-hub_<version>_all.deb)." >&2; exit 1; }
 
 # --- network guard (as the Raven offline bundle) -----------------------------
 # Nothing below should need the internet. Anything that still tries fails at
@@ -235,7 +236,7 @@ echo "Installing ${PACKAGES[*]} and Federation Hub $(dpkg-deb -f "$ARTIFACT" Ver
 DEBIAN_FRONTEND=noninteractive "${APT[@]}" install -y -q --no-install-recommends \
   "${PACKAGES[@]}" "$ARTIFACT" || {
   echo >&2
-  echo "Installing the packages failed (above). Fix the cause and re-run: sudo $0 ${ARGS[*]-}" >&2
+  echo "Installing the packages failed (see above). Fix the cause and run it again: sudo $0 ${ARGS[*]-}" >&2
   exit 1
 }
 
@@ -259,11 +260,11 @@ fi
 
 echo
 case "$RC" in
-  0) echo "Federation Hub @VERSION@ offline install finished."
+  0) echo "Federation Hub is installed."
      echo "Check it any time with: sudo RAVEN_OFFLINE_INSTALL=1 $UPDATER_DIR/install-fedhub.sh --check" ;;
-  2) echo "Federation Hub setup was skipped. MongoDB, Java and the hub package are installed;"
-     echo "re-run sudo $0 ${ARGS[*]-} to finish." ;;
-  *) echo "Federation Hub setup did not finish (above). Everything done so far is kept;"
-     echo "fix the cause and re-run: sudo $0 ${ARGS[*]-}" ;;
+  2) echo "Federation Hub setup was skipped. MongoDB, Java and Federation Hub are installed."
+     echo "Run it again to finish: sudo $0 ${ARGS[*]-}" ;;
+  *) echo "Federation Hub setup did not finish (see above). Everything done so far is kept."
+     echo "Fix the cause and run it again: sudo $0 ${ARGS[*]-}" ;;
 esac
 exit "$RC"

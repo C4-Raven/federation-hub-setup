@@ -31,11 +31,11 @@ presents its own admin console distinct from the main TAK Server web UI.
 
 > [!TIP]
 > **Installing on a C4 Raven server with no internet?** Go to
-> [Offline install](#offline-install). You need two files: the
-> `federation-hub-offline_*.tar` from this repo's
-> [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest),
-> and Federation Hub itself (`takserver-fed-hub_<version>_all.deb`) from
-> TAK.gov. The `.tar` is not Federation Hub.
+> [Offline install](#offline-install). You need the Federation Hub bundle
+> (`federation-hub-offline_*.tar`, from this repo's
+> [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest))
+> and the TAK.gov Federation Hub file (`takserver-fed-hub_*_all.deb` on Ubuntu;
+> the `.rpm` or Docker `.zip` on Rocky). The bundle is NOT Federation Hub.
 
 ## Contents
 
@@ -110,135 +110,128 @@ first.
 
 ## Offline install
 
-Use this on a C4 Raven server with no internet. Install Raven first (the
-`c4raven-server-offline` bundle), then add Federation Hub.
+Use this on a C4 Raven server that has no internet.
 
-### You need two files
+### Three files, three names
 
-The `.tar` from this repo is **not** Federation Hub. It holds everything the
-hub needs (MongoDB, Java, the setup scripts). Federation Hub itself is
-licensed, so you download it from TAK.gov yourself.
-
-| File | Where to get it | What it is |
+| Name in these steps | File | Where to get it |
 | --- | --- | --- |
-| `federation-hub-offline_<ver>_<release>_amd64.tar` (Ubuntu) or `federation-hub-offline_<ver>_el9_x86_64.tar` (Rocky / Alma / RHEL 9) | [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest) on this repo | The installer: what the hub needs (Ubuntu: MongoDB 8.0, mongosh, Java 17; Rocky: Podman and container images) plus the setup scripts |
-| **Ubuntu:** `takserver-fed-hub_<version>_all.deb`<br>**Rocky / Alma / RHEL 9:** the Federation Hub **Docker** release `.zip` | Your [TAK.gov](https://tak.gov) account (you need to sign in) | Federation Hub itself |
+| **the Raven server bundle** | `c4raven-server-offline_<ver>_<system>.tar` | [c4raven-server-setup Releases](https://github.com/C4-Raven/c4raven-server-setup/releases/latest) |
+| **the Federation Hub bundle** | `federation-hub-offline_<ver>_<system>.tar` | [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest) on this repo |
+| **the TAK.gov Federation Hub file** | Ubuntu: `takserver-fed-hub_<ver>_all.deb`<br>Rocky / Alma / RHEL 9: `takserver-fed-hub-<ver>.noarch.rpm` (best) or the Federation Hub Docker `.zip` | [TAK.gov](https://tak.gov) (sign in with your account) |
 
-Pick the `.tar` that matches the server, not the machine you download on:
+**The Federation Hub bundle is NOT Federation Hub.** It only installs what
+the hub needs (MongoDB, Java, Podman, the setup scripts). Federation Hub
+itself is the TAK.gov Federation Hub file. It is licensed, so you download
+it from TAK.gov yourself.
 
-| Server | `<release>` in the file name |
+Pick the bundles made for the server (not for the computer you download on).
+`<system>` in the file name tells you which:
+
+| `<system>` | Server |
 | --- | --- |
-| Ubuntu 24.04 | `noble` |
-| Ubuntu 25.10 | `questing` |
-| Ubuntu 26.04 | `resolute` |
-| Rocky / Alma / RHEL 9 | `el9` |
+| `noble` | Ubuntu 24.04 |
+| `questing` | Ubuntu 25.10 |
+| `resolute` | Ubuntu 26.04 |
+| `el9` | Rocky / Alma / RHEL 9 |
 
-Not sure? Run this on the server:
+Not sure? Run `. /etc/os-release; echo "$PRETTY_NAME"` on the server. Take the
+Federation Hub bundle with the same `<ver>` as the Raven server bundle.
 
-```bash
-. /etc/os-release; echo "$ID $VERSION_ID $VERSION_CODENAME"
-```
+### Steps
 
-The bundle's version matches the Raven release it goes with: take the one
-with the same version as your Raven server.
+1. **Install Raven first** with the Raven server bundle.
+2. **On a computer with internet**, download the Federation Hub bundle and
+   the TAK.gov Federation Hub file. Copy both to a USB stick.
+3. **On the server**, copy both into `~/Downloads`.
+4. **Run one command** (below).
 
-### 1. On a machine with internet
+If the Federation Hub bundle is already in `~/Downloads` when you install the
+Raven server bundle, the Raven installer finds it and runs it for you, so you
+can skip step 4.
 
-Download both files, plus `SHA256SUMS` from the same release, and copy all
-three to a USB stick (or whatever you use to move files onto the offline
-network). Optionally check the `.tar` before you copy it:
+#### Copy the files (step 3)
 
-```bash
-sha256sum -c --ignore-missing SHA256SUMS
-```
-
-### 2. On the offline Raven server
-
-Copy the files into your `~/Downloads` folder. The installer looks there for
-the TAK.gov file, so you don't have to type its path. Change `/media/usb`
-to wherever your USB stick is mounted (`lsblk` shows it):
+Change `/media/usb` to where your USB stick is (`lsblk` shows it):
 
 ```bash
 mkdir -p ~/Downloads
-cp /media/usb/federation-hub-offline_*.tar /media/usb/SHA256SUMS ~/Downloads/
-cp /media/usb/takserver-fed-hub_*_all.deb ~/Downloads/      # Ubuntu
-# Rocky / Alma / RHEL 9 instead:  cp /media/usb/*fed*hub*docker*.zip ~/Downloads/
-cd ~/Downloads
+cp /media/usb/federation-hub-offline_*.tar ~/Downloads/
+cp /media/usb/takserver-fed-hub* ~/Downloads/   # the TAK.gov Federation Hub file
 ```
 
-### 3. Install
+#### Run it (step 4)
 
 **Ubuntu** (24.04, 25.10, 26.04):
 
 ```bash
-cd ~/Downloads
-tar -xf federation-hub-offline_*_amd64.tar
-cd federation-hub-offline_*_amd64/
-sudo ./install.sh
+cd ~/Downloads && tar -xf federation-hub-offline_*_amd64.tar
+cd federation-hub-offline_*_amd64/ && sudo ./install.sh
 ```
 
 **Rocky / Alma / RHEL 9:**
 
 ```bash
-cd ~/Downloads
-tar -xf federation-hub-offline_*_el9_x86_64.tar
-cd federation-hub-offline_*_el9_x86_64/
-sudo ./install-el9.sh
+cd ~/Downloads && tar -xf federation-hub-offline_*_el9_x86_64.tar
+cd federation-hub-offline_*_el9_x86_64/ && sudo ./install-el9.sh
 ```
 
-If you have more than one bundle in `~/Downloads`, type the full file name
-instead of the `*`.
+Only one Federation Hub bundle in `~/Downloads`, please: with two, the `*`
+matches both. Delete the old one, or type the full name.
 
-The installer:
+What happens:
 
-1. checks the bundle (`SHA256SUMS`) and that the CPU can run MongoDB;
-2. finds the TAK.gov file in `~/Downloads`. If it isn't there, it asks you
-   to put it there and press Enter, or to type its path;
-3. asks for the hub's **host**: the name or IP address that Raven and other
-   servers will connect to. The hub's certificate is issued for exactly that.
-   **On a network with no DNS, type the server's IP address**;
-4. installs what the hub needs and Federation Hub, makes the hub's certificates,
-   opens ports 9100-9102 and connects Raven to the hub.
+1. It checks the Federation Hub bundle is complete.
+2. It finds the TAK.gov Federation Hub file in `~/Downloads`. If it is not
+   there, it tells you which file is missing and waits: copy it there and
+   press Enter, or type its path.
+3. It asks for the hub's **address**: the name or IP address Raven and other
+   servers will use. **With no DNS, type the server's IP address.**
+4. It installs everything from the bundle (no internet), sets up the hub,
+   opens ports 9100-9102 and connects Raven to it.
 
-When it finishes it prints the admin console address (`https://<host>:9100`)
-and where the `fedhub-admin.p12` login certificate and its password are.
-Raven's admins can also download that certificate from Raven itself.
+At the end it shows the admin page (`https://<address>:9100`) and where the
+`fedhub-admin.p12` login certificate and its password are. Raven's admins can
+also download that certificate from Raven.
 
-The TAK.gov file is somewhere else? Give its path:
+The TAK.gov Federation Hub file is somewhere else? Give its path:
 
 ```bash
-sudo ./install.sh --artifact /path/to/takserver-fed-hub_<version>_all.deb     # Ubuntu
-sudo ./install-el9.sh --artifact /path/to/the-federation-hub-docker.zip      # Rocky
+sudo ./install.sh --artifact /path/to/takserver-fed-hub_<ver>_all.deb          # Ubuntu
+sudo ./install-el9.sh --artifact /path/to/takserver-fed-hub-<ver>.noarch.rpm   # Rocky
 ```
 
-### Check it, re-run it, upgrade it
+On Rocky the `.rpm` is best: the hub runs as a normal service. The Docker
+`.zip` works too; the hub then runs in Podman containers.
+
+### Check it, run it again, upgrade it
 
 ```bash
 sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check
 ```
 
-- **It stopped?** Fix what it says and run the same command
-  (`sudo ./install.sh`, or `sudo ./install-el9.sh` on Rocky) again. It only does what is still missing.
-- **Upgrade Federation Hub:** put the newer TAK.gov file in `~/Downloads` and
-  run the installer again.
+- **It stopped?** Fix what it says and run the same command again. It only
+  does what is still missing.
+- **Upgrade Federation Hub:** put the newer TAK.gov Federation Hub file in
+  `~/Downloads` and run the command again.
 
 ### Good to know
 
-- **No AVX** (a VM whose processor type isn't "host" in Proxmox, for example):
-  current MongoDB can't run there. The bundle then uses the MongoDB 4.4 it
-  carries, in a Podman container. 4.4 no longer gets security fixes; it only
-  accepts connections from that machine, with a password.
-- **Ubuntu 26.04** (Linux 6.19 to 7.0.13 kernels): MongoDB 8 refuses to start
-  on these kernels. The installer adds a mongod setting that lets it start.
-- **Rocky offline uses the Docker `.zip`**, run with Podman (or Docker where
-  that is already installed): its container images are in the bundle. With
-  internet, Rocky can also use TAK.gov's Federation Hub `.rpm` (see
-  [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)'s
-  `install-fedhub.sh`).
+- **CPU without AVX** (for example a Proxmox VM whose processor type is not
+  "host"): current MongoDB can't run there. The installer then uses the
+  MongoDB 4.4 in the bundle, in a Podman container. 4.4 no longer gets
+  security fixes, so it only accepts connections from that server, with a
+  password.
+- **Ubuntu 26.04** (Linux 6.19 to 7.0.13): MongoDB 8 refuses to start on
+  these kernels. The installer adds a MongoDB setting that lets it start.
+- **A `.deb` on Rocky** won't work: that is the Ubuntu file. Bring the
+  `.rpm` or the Docker `.zip`.
+- **A hub already running from the Docker `.zip`** keeps using the `.zip`
+  (the two can't run side by side). Bring the newer `.zip` to upgrade it.
 
 ### Building the bundles
 
-On a connected Ubuntu machine:
+On a connected Ubuntu computer:
 
 ```bash
 VERSION=2.5.26 ./tools/build-offline.sh   # use the Raven release's version
@@ -247,7 +240,8 @@ VERSION=2.5.26 ./tools/build-offline.sh   # use the Raven release's version
 ```
 
 The EL9 bundle is built on Rocky 9 (a container is fine):
-`VERSION=2.5.26 ./tools/build-offline-el9.sh`.
+`VERSION=2.5.26 ./tools/build-offline-el9.sh` (optional `FEDHUB_RPM=` and
+`FEDHUB_ZIP=` prove it fits those TAK.gov files; neither is copied in).
 
 ## Verifying the install
 

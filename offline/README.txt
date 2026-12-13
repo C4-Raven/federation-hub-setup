@@ -1,59 +1,65 @@
-Federation Hub @VERSION@ -- offline install bundle for Ubuntu @SUITE@ (@ARCH@)
-===========================================================================
+Federation Hub bundle @VERSION@ for Ubuntu @SUITE@ (@ARCH@)
+===========================================================
 
-Adds TAK Federation Hub to a C4 Raven server that has no internet access,
-and connects Raven to it. Install Raven first (the c4raven-server-offline
-bundle); this bundle does the rest.
+THIS BUNDLE IS NOT FEDERATION HUB. It only installs what the hub needs, and
+then sets the hub up and connects C4 Raven to it, with no internet.
 
-  repo/        MongoDB 8.0, mongosh, openjdk-17-jdk and everything they need
+You need three files:
+  1. the Raven server bundle      c4raven-server-offline_<ver>_@SUITE@_@ARCH@.tar
+                                  (install this first)
+  2. the Federation Hub bundle    federation-hub-offline_@VERSION@_@SUITE@_@ARCH@.tar
+                                  (this one)
+  3. the TAK.gov Federation Hub file, from tak.gov (you sign in):
+       takserver-fed-hub_<ver>_all.deb
+     Not the Docker .zip: it needs the internet to build.
+
+Steps:
+  1. Install Raven with the Raven server bundle.
+  2. On a computer with internet, download the Federation Hub bundle and the
+     TAK.gov Federation Hub file. Copy both to a USB stick.
+  3. On the server, copy both into ~/Downloads.
+  4. Run:
+
+       cd ~/Downloads && tar -xf federation-hub-offline_*_@SUITE@_@ARCH@.tar
+       cd federation-hub-offline_*_@SUITE@_@ARCH@/ && sudo ./install.sh
+
+If the Federation Hub bundle is in ~/Downloads when you install the Raven
+server bundle, the Raven installer finds it and runs it for you.
+
+The installer finds the TAK.gov Federation Hub file in ~/Downloads. If it is
+missing, it tells you so and waits: copy it there and press Enter, or type its
+path. You can also give the path up front:
+
+  sudo ./install.sh --artifact /path/to/takserver-fed-hub_<ver>_all.deb
+
+It asks for the hub's address: the name or IP address Raven and other servers
+will use. The hub's certificate is made for exactly that, so with no DNS, type
+the server's IP address.
+
+At the end it shows the admin page (https://<address>:9100) and where the
+fedhub-admin.p12 login certificate and its password are. Raven's admins can
+also download that certificate from Raven.
+
+What is in here:
+  repo/        MongoDB 8.0, mongosh, Java 17 and what they need
   images/      MongoDB 4.4, for CPUs without AVX (amd64)
-  updater/     c4raven-updater (its install-fedhub.sh does the setup)
-  install.sh   installs from repo/ only, then sets up the hub
+  updater/     c4raven-updater (its install-fedhub.sh does the set-up)
+  install.sh   installs from this folder only, then sets up the hub
   MANIFEST     exact package versions inside
-  SHA256SUMS   checksums install.sh verifies before doing anything
+  SHA256SUMS   checksums, checked before anything is installed
 
-THIS .tar IS NOT FEDERATION HUB. You need two files:
-  1. this .tar (MongoDB, Java and the setup scripts), and
-  2. takserver-fed-hub_<version>_all.deb from tak.gov (Federation Hub itself).
-
-NOT included: Federation Hub itself. It is licensed. On a connected machine,
-download takserver-fed-hub_<version>_all.deb from tak.gov and carry it over
-with this .tar. (Use the .deb, not the Docker .zip: the Docker images need
-the internet to build.)
-
-Install:
-
-  tar -xf federation-hub-offline_@VERSION@_@SUITE@_@ARCH@.tar
-  cd federation-hub-offline_@VERSION@_@SUITE@_@ARCH@
-  sudo ./install.sh
-
-Put the .deb in your ~/Downloads folder and it is picked up. If it is not
-there, install.sh asks you to put it there (then press Enter) or to type
-the path to it. Or give the path up front:
-
-  sudo ./install.sh --artifact /path/to/takserver-fed-hub_<version>_all.deb
-
-You will be asked for the hub's host: the name or IP address other servers
-(and Raven) will connect to. The hub's certificate is issued for exactly
-that, so on an offline network with no DNS give the server's IP address.
-
-When it finishes, it prints the admin console address (https://<host>:9100),
-where the fedhub-admin.p12 login certificate is, and its password file.
-Raven's admins can also download that certificate from Raven itself.
-
-Check the hub and Raven's connection later with:
-
+Check the hub later:
   sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check
 
-Upgrading Federation Hub: run install.sh again with the newer .deb.
-Re-running is always safe; it only does what is missing.
+Upgrade: put the newer TAK.gov Federation Hub file in ~/Downloads and run
+install.sh again. Running it again is always safe.
 
-Virtual machines: current MongoDB needs a CPU with AVX. Where there is none (in
-Proxmox: a processor type other than "host"), the installer uses MongoDB 4.4 in
-a Podman container instead. It works with the hub but no longer gets security
-fixes; it only accepts connections from this machine, with a password.
+Virtual machines: current MongoDB needs a CPU with AVX. Without it (in
+Proxmox: a processor type other than "host") the installer uses MongoDB 4.4
+in a Podman container instead. 4.4 no longer gets security fixes, so it only
+accepts connections from this server, with a password.
 Ports 9100-9102 are opened in ufw if ufw is on.
 
 Ubuntu 26.04 (and any Linux 6.19-7.0.13 kernel): MongoDB 8 refuses to start
-on these kernels. The installer adds a mongod setting that lets it start
+on these kernels. The installer adds a MongoDB setting that lets it start
 (/etc/systemd/system/mongod.service.d/raven-kernel-rseq.conf).
