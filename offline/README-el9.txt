@@ -12,7 +12,9 @@ You need three files:
   3. the TAK.gov Federation Hub file, from tak.gov (you sign in):
        takserver-fed-hub-<ver>.noarch.rpm   best: the hub runs as a normal service
        or the Federation Hub Docker .zip    the hub runs in Podman containers
-     The .deb is for Ubuntu. It does not work here.
+     Federation Hub 5.8 and 5.9 both work. The .deb is for Ubuntu and does not
+     work here, and neither does TAK.gov's takserver-fed-hub_<ver>_all.zip
+     (it only holds that .deb).
 
 Steps:
   1. Install Raven with the Raven server bundle.
@@ -36,6 +38,9 @@ path. You can also give the path up front:
 It asks for the hub's address: the name or IP address Raven and other servers
 will use. With no DNS, type the server's IP address.
 
+Federation Hub 5.8 runs on Java 17 and 5.9 on Java 25. Both are in this
+bundle; the installer picks the one your Federation Hub was built for.
+
 What is in here:
   repo/            MongoDB 8.0, mongosh, Java 17 and 25, Podman, unzip and what they need
   images/          MongoDB 4.4 and the base images for the Docker .zip's containers
@@ -57,3 +62,11 @@ Virtual machines: current MongoDB needs a CPU with AVX. Without it (in
 Proxmox: a processor type other than "host") the installer uses MongoDB 4.4
 in a Podman container instead. 4.4 no longer gets security fixes, so it only
 accepts connections from this server, with a password.
+
+After the install: open Raven's Federation Hub page and click "Connect a
+server". Nothing is shared until you route users to a partner on the
+"Users routing" tab.
+
+Guides: https://c4-raven.github.io and
+https://github.com/C4-Raven/federation-hub-setup
+Help:   https://discord.gg/CxwzMQChP3

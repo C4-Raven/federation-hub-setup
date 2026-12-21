@@ -1,361 +1,321 @@
-# Federation Hub Setup
-
-Scripts to stand up [TAK Server Federation Hub](https://tak.gov) end-to-end on
-a fresh box: MongoDB, the Federation Hub package itself, a dedicated CA with
-server/admin certs, and a running systemd service -- ready to manage from its
-native admin console.
-
-Federation Hub is TAK Server's dedicated service for linking separate TAK
-deployments together, so units on one server can share position, chat, and
-other CoT data with units on another. It runs as its own set of Java
-processes (a policy manager, plugin manager, UI, and broker) coordinated over
-an embedded Apache Ignite cluster, backed by MongoDB for storage, and
-presents its own admin console distinct from the main TAK Server web UI.
-
-<table>
-<tr>
-<td><img src="docs/screenshots/policy-manager.jpg" alt="Policy Manager"></td>
-<td><img src="docs/screenshots/ca-manager.jpg" alt="CA Manager"></td>
-</tr>
-<tr>
-<td align="center"><sub>Policy Manager -- drag-and-drop federation rules</sub></td>
-<td align="center"><sub>CA Manager -- trusted certificate authorities</sub></td>
-</tr>
-</table>
-
 <p align="center">
-  <img src="docs/screenshots/metrics-dashboard.jpg" alt="Metrics Dashboard" width="700">
-  <br>
-  <sub>Live broker metrics</sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo-black.png">
+    <img src="docs/logo.png" alt="CROW Network by C4 Raven" width="480">
+  </picture>
 </p>
 
-> [!TIP]
-> **Installing on a C4 Raven server with no internet?** Go to
-> [Offline install](#offline-install). You need the Federation Hub bundle
-> (`federation-hub-offline_*.tar`, from this repo's
-> [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest))
-> and the TAK.gov Federation Hub file (`takserver-fed-hub_*_all.deb` on Ubuntu;
-> the `.rpm` or Docker `.zip` on Rocky). The bundle is NOT Federation Hub.
+<h3 align="center">Link your C4 Raven server to other TAK servers with TAK Federation Hub</h3>
 
-## Contents
+<p align="center">
+  <a href="https://c4-raven.github.io"><img src="https://img.shields.io/badge/docs-c4--raven.github.io-1f2937?style=flat-square" alt="Docs"></a>
+  <a href="https://discord.gg/CxwzMQChP3"><img src="https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord"></a>
+  <img src="https://img.shields.io/badge/Ubuntu-24.04%20%7C%2025.10%20%7C%2026.04-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu 24.04 | 25.10 | 26.04">
+  <img src="https://img.shields.io/badge/Rocky%20Linux-9-10B981?style=flat-square&logo=rockylinux&logoColor=white" alt="Rocky Linux 9">
+  <img src="https://img.shields.io/badge/Federation%20Hub-5.8%20%7C%205.9-0b5394?style=flat-square" alt="Federation Hub 5.8 | 5.9">
+  <img src="https://img.shields.io/badge/install-online%20%7C%20offline-2ea44f?style=flat-square" alt="Install: online or offline">
+  <a href="https://github.com/C4-Raven/federation-hub-setup/releases/latest"><img src="https://img.shields.io/github/v/release/C4-Raven/federation-hub-setup?style=flat-square&label=release" alt="Latest release"></a>
+  <a href="https://github.com/C4-Raven/federation-hub-setup/releases"><img src="https://img.shields.io/github/downloads/C4-Raven/federation-hub-setup/total?style=flat-square&label=downloads" alt="Downloads"></a>
+</p>
 
-- [Architecture](#architecture)
-- [Prerequisites](#prerequisites)
-- [Install](#install)
-- [Offline install](#offline-install)
-- [Verifying the install](#verifying-the-install)
-- [After install](#after-install)
-- [Federating with a partner](#federating-with-a-partner)
-- [Troubleshooting](#troubleshooting)
-- [Security notes](#security-notes)
-- [Known issues in this Federation Hub release](#known-issues-in-this-federation-hub-release)
-- [Uninstalling](#uninstalling)
+<p align="center">
+  <a href="#get-federation-hub-from-takgov"><strong>Get it</strong></a> ·
+  <a href="#install-with-internet"><strong>Install</strong></a> ·
+  <a href="#install-with-no-internet"><strong>Offline</strong></a> ·
+  <a href="#after-the-install"><strong>After the install</strong></a> ·
+  <a href="docs/details.md"><strong>Details</strong></a> ·
+  <a href="https://c4-raven.github.io"><strong>Docs site</strong></a> ·
+  <a href="https://discord.gg/CxwzMQChP3"><strong>Discord</strong></a>
+</p>
 
-## Architecture
+<p align="center">
+  <img src="docs/images/connection-map.jpg" alt="Raven's Federation Hub connection map: this Raven linked to another Raven and two TAK Servers" width="400">
+  <img src="docs/images/connect-a-server.png" alt="Raven's Connect a server guide, step 1: choose Raven or TAK Server" width="400">
+</p>
 
-The `.deb` package installs four separate Java processes under one systemd
-unit, all coordinated over a local Apache Ignite cluster (not a network
-service -- it's an in-process coordination layer between the four):
+<p align="center">
+  <sub>Raven's Federation Hub page: the connection map · Connect a server</sub>
+</p>
 
-| Process | Role |
-| --- | --- |
-| **Broker** | Speaks the actual federation protocol to remote hubs over TLS -- ports `9101` (v1) and `9102` (v2). This is the only process that talks to the outside world for federated CoT traffic. |
-| **Policy manager** | Owns the federation policy graph -- which CAs are trusted, which outgoing connections exist, and the data-sharing rules between them. |
-| **Plugin manager** | Tracks registered plugins for extending what Federation Hub can do with federated data. |
-| **UI** | Serves the admin console and its REST API on port `9100`, gated by mTLS client-cert login (or, in theory, Keycloak/OAuth -- see [Known issues](#known-issues-in-this-federation-hub-release)). |
+---
 
-Persistent state (policies, CA groups, registered plugins) lives in MongoDB,
-not in a config file -- the YAML files under
-`/opt/tak/federation-hub/configs/` hold connection settings and secrets, not
-the policy data itself.
+# Federation Hub for C4 Raven
 
-## Prerequisites
+**TAK Federation Hub** links separate TAK servers, so people on one server
+see the positions, chat and map data of people on another. This repo adds
+it to a [C4 Raven](https://github.com/C4-Raven/c4raven-server-setup) TAK
+server, with or without internet, on **Ubuntu** or **Rocky / Alma / RHEL 9**.
 
-- A Debian/Ubuntu box with `sudo` access and a real terminal (not run through
-  an automation tool that lacks a TTY -- see the note below).
-- The Federation Hub `.deb` package downloaded separately (TAK.gov account
-  required) and placed somewhere `01-base-install.sh` can find it.
-- A DNS name for the host already resolving correctly, since the generated
-  server certificate is issued for that specific hostname.
-- Ports `9100`-`9102` reachable from wherever you'll administer the hub from
-  and wherever partner federations will connect from.
-- If the box already runs a TAK Server install, be aware it
-  likely already holds port `8080` for its own insecure HTTP listener -- see
-  [Known issues](#known-issues-in-this-federation-hub-release).
+You download Federation Hub from TAK.gov. Raven's installer then sets up
+everything around it: MongoDB, the right Java, the hub's own certificate
+authority and certificates, its service, the firewall, and Raven's
+connection to it. After that you manage it from Raven's web console.
 
-## Install
+> [!NOTE]
+> **This repo does not contain Federation Hub.** Federation Hub is licensed
+> software from [TAK.gov](https://tak.gov), so you download it yourself.
+> This repo holds the **offline bundles** (everything the hub needs, for a
+> server with no internet) and the guides. The set-up itself is
+> [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)'s
+> `install-fedhub.sh`, which Raven's installer runs for you.
 
-Run these **in order**, in a real terminal -- `sudo` needs an actual TTY,
-which won't be available if you're piping this through an automation tool:
+## How it fits together
 
-```bash
-cd federation-hub-setup
-bash 01-base-install.sh      # MongoDB 7.0 + openjdk-17-jdk + the .deb
-bash 02-mongo-auth.sh        # locks down MongoDB with a generated password
-bash 03-generate-certs.sh    # dedicated Federation Hub CA + server + admin certs
-bash 04-finish-and-start.sh  # wires certs into config, registers systemd, starts it
+```mermaid
+flowchart LR
+  phones["ATAK · iTAK · WinTAK"] --> raven["C4 Raven"]
+  raven -- "fedhub_bridge<br/>(port 9102)" --> hub["Federation Hub<br/>on the same server"]
+  hub <-- "9101 / 9102" --> p1["Partner Raven<br/>(its own hub)"]
+  hub <-- "9101 / 9102" --> p2["TAK Server<br/>(its own Federation Hub)"]
+  admin["Admin's browser"] -. "9100 (optional)" .-> hub
 ```
 
-| Script | What it does |
+- Raven and the hub run on the **same server**. Raven connects to its hub
+  through `fedhub_bridge`.
+- Each partner runs its own hub. Hubs trust each other by swapping their
+  CA files, then one side connects to the other on port 9102 (9101 for
+  older partners).
+- You manage partners and sharing from **Raven's Federation Hub page**.
+  The hub's own admin console on port 9100 is there if you need it.
+
+## What you need
+
+| | |
 | --- | --- |
-| `01-base-install.sh` | Installs MongoDB 7.0 and `openjdk-17-jdk`, then installs the Federation Hub `.deb`. |
-| `02-mongo-auth.sh` | Generates a random password, creates a Mongo user for Federation Hub, and switches MongoDB from no-auth to auth-required. |
-| `03-generate-certs.sh` | Builds a **dedicated** Federation Hub CA (kept separate from any TAK Server / EUD CA already on the box), then issues a server cert for the hub's hostname and an admin client cert (`fedhub-admin.p12`) for logging into the console. |
-| `04-finish-and-start.sh` | Wires the generated keystore/truststore paths and passwords into Federation Hub's config files, registers the systemd service, and starts it. |
+| **Raven** | A C4 Raven server, already installed or being installed (Raven 2.5.29 is current). Raven on top of a TAK.gov TAK Server uses that server's own federation instead. |
+| **System** | Ubuntu 24.04, 25.10 or 26.04 (amd64), or Rocky / Alma / RHEL 9 (x86_64). |
+| **Federation Hub** | 5.8 or 5.9, from your [TAK.gov](https://tak.gov) account. |
+| **Ports** | 9100-9102/tcp. The installer opens them in ufw or firewalld when either is on. |
+| **An address** | The name or IP address partners will use to reach this server. The hub's certificate is made for exactly that. |
 
-Each script prints what it did and what's next. If a step fails partway
-through, don't just re-run it blind -- some of these (cert generation, the
-Mongo user) aren't cleanly re-runnable from scratch. Fix the underlying issue
-first.
+## Get Federation Hub from TAK.gov
 
-## Offline install
+Sign in to [TAK.gov](https://tak.gov) and download one of these. Put it in
+**`~/Downloads`** of the user who runs the installer (a subfolder is fine).
 
-Use this on a C4 Raven server that has no internet.
+| TAK.gov file | Use it on | Notes |
+| --- | --- | --- |
+| `takserver-fed-hub_<ver>_all.deb` | Ubuntu | Best on Ubuntu. Runs as a normal service. |
+| `takserver-fed-hub-<ver>.noarch.rpm` | Rocky / Alma / RHEL 9 | Best on Rocky. Runs as a normal service. |
+| Federation Hub Docker release (`.zip`) | Ubuntu or Rocky | Runs in Docker or Podman containers. With internet only on Ubuntu. |
+| `takserver-fed-hub_<ver>_all.zip` | Ubuntu | TAK.gov's zip around the `.deb`. The online installer takes it as it is. For an offline install, unzip it and use the `.deb` inside. |
 
-### Three files, three names
+Federation Hub **5.8 and 5.9** both work. 5.8 runs on Java 17 and 5.9 on
+Java 25: the installer reads which one the hub was built for, installs it
+and makes it the default `java`.
+
+> [!TIP]
+> **On Rocky, take the `.rpm`**, not the `_all` file. The `_all.zip` only
+> holds the Ubuntu `.deb`, which Rocky can't install.
+
+## Install with internet
+
+**Easiest: before you install Raven.** Put the TAK.gov file in
+`~/Downloads`, then
+[install Raven](https://github.com/C4-Raven/c4raven-server-setup#install).
+The installer finds the file and sets Federation Hub up as its last step
+(on Rocky it asks first).
+
+**Raven already installed?** Put the file in `~/Downloads` and run, as
+your normal sudo user (not `root`, not `raven`):
+
+| Raven installed with | Run |
+| --- | --- |
+| `install.sh` or the `.deb` (Ubuntu) | `cd ~/c4raven-updater && git pull --ff-only && ./install-fedhub.sh` |
+| The Rocky / RHEL 9 downloads | `bash /usr/local/lib/c4raven-updater/install-fedhub.sh` |
+
+The file is somewhere else? Add `--artifact /path/to/the/file`.
+
+It asks at most three questions, the main one being the hub's **address**:
+the name or IP address partners will connect to. With no DNS name, use the
+server's IP address and make sure it doesn't change. Every question and
+what to answer:
+[c4raven-updater's Federation Hub guide](https://github.com/C4-Raven/c4raven-updater/blob/master/docs/details.md#federation-hub).
+
+## Install with no internet
+
+You need three files, all for the same system and the same Raven version:
 
 | Name in these steps | File | Where to get it |
 | --- | --- | --- |
 | **the Raven server bundle** | `c4raven-server-offline_<ver>_<system>.tar` | [c4raven-server-setup Releases](https://github.com/C4-Raven/c4raven-server-setup/releases/latest) |
 | **the Federation Hub bundle** | `federation-hub-offline_<ver>_<system>.tar` | [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest) on this repo |
-| **the TAK.gov Federation Hub file** | Ubuntu: `takserver-fed-hub_<ver>_all.deb`<br>Rocky / Alma / RHEL 9: `takserver-fed-hub-<ver>.noarch.rpm` (best) or the Federation Hub Docker `.zip` | [TAK.gov](https://tak.gov) (sign in with your account) |
+| **the TAK.gov Federation Hub file** | Ubuntu: `takserver-fed-hub_<ver>_all.deb`<br>Rocky: `takserver-fed-hub-<ver>.noarch.rpm` (best) or the Docker `.zip` | [TAK.gov](https://tak.gov) |
 
-**The Federation Hub bundle is NOT Federation Hub.** It only installs what
-the hub needs (MongoDB, Java, Podman, the setup scripts). Federation Hub
-itself is the TAK.gov Federation Hub file. It is licensed, so you download
-it from TAK.gov yourself.
+**The Federation Hub bundle is not Federation Hub.** It holds what the hub
+needs: MongoDB 8, mongosh, Java 17 and 25, MongoDB 4.4 and Podman for
+CPUs without AVX (and for the Docker `.zip` on Rocky), and the set-up
+scripts. The hub itself is the
+TAK.gov file.
 
-> **On Rocky, download the `.rpm`, not the `_all` file.** TAK.gov's
-> `takserver-fed-hub_<ver>_all.zip` holds only the Ubuntu `.deb`, which Rocky
-> can't install. Versions 5.8 and 5.9 both work; 5.9 needs Java 25, which
-> the bundle includes (the installer picks the Java each version was built
-> for).
-
-Pick the bundles made for the server (not for the computer you download on).
-`<system>` in the file name tells you which:
+Pick the bundles made for the **server**. `<system>` in the file name says
+which:
 
 | `<system>` | Server |
 | --- | --- |
-| `noble` | Ubuntu 24.04 |
-| `questing` | Ubuntu 25.10 |
-| `resolute` | Ubuntu 26.04 |
-| `el9` | Rocky / Alma / RHEL 9 |
+| `noble_amd64` | Ubuntu 24.04 |
+| `questing_amd64` | Ubuntu 25.10 |
+| `resolute_amd64` | Ubuntu 26.04 |
+| `el9_x86_64` | Rocky / Alma / RHEL 9 |
 
-Not sure? Run `. /etc/os-release; echo "$PRETTY_NAME"` on the server. Take the
-Federation Hub bundle with the same `<ver>` as the Raven server bundle.
+Not sure? Run `. /etc/os-release; echo "$PRETTY_NAME"` on the server.
 
 ### Steps
 
-1. **Install Raven first** with the Raven server bundle.
-2. **On a computer with internet**, download the Federation Hub bundle and
-   the TAK.gov Federation Hub file. Copy both to a USB stick.
-3. **On the server**, copy both into `~/Downloads`.
-4. **Run one command** (below).
+1. **On a computer with internet**, download the three files and copy them
+   to a USB stick. On Ubuntu, if TAK.gov gave you
+   `takserver-fed-hub_<ver>_all.zip`, unzip it and keep the `.deb`.
+2. **On the server**, copy them into `~/Downloads` (change `/media/usb` to
+   where your stick is; `lsblk` shows it):
 
-Tip: copy the Federation Hub bundle and the TAK.gov Federation Hub file into
-`~/Downloads` before step 1. The Raven server bundle's installer then finds
-the Federation Hub bundle and runs step 4 for you.
+   ```bash
+   mkdir -p ~/Downloads
+   cp /media/usb/c4raven-server-offline_*.tar /media/usb/federation-hub-offline_*.tar ~/Downloads/
+   cp /media/usb/takserver-fed-hub* ~/Downloads/
+   ```
 
-#### Copy the files (step 3)
+3. **Install Raven** with the Raven server bundle
+   ([how](https://github.com/C4-Raven/c4raven-server-setup#no-internet-on-the-server)).
+   It finds the Federation Hub bundle in `~/Downloads`, asks whether to
+   install Federation Hub, and does the next step for you.
 
-Change `/media/usb` to where your USB stick is (`lsblk` shows it):
+Raven already installed? Run the Federation Hub bundle yourself:
 
-```bash
-mkdir -p ~/Downloads
-cp /media/usb/federation-hub-offline_*.tar ~/Downloads/
-cp /media/usb/takserver-fed-hub* ~/Downloads/   # the TAK.gov Federation Hub file
-```
-
-#### Run it (step 4)
-
-**Ubuntu** (24.04, 25.10, 26.04):
+**Ubuntu**
 
 ```bash
 cd ~/Downloads && tar -xf federation-hub-offline_*_amd64.tar
 cd federation-hub-offline_*_amd64/ && sudo ./install.sh
 ```
 
-**Rocky / Alma / RHEL 9:**
+**Rocky / Alma / RHEL 9**
 
 ```bash
 cd ~/Downloads && tar -xf federation-hub-offline_*_el9_x86_64.tar
 cd federation-hub-offline_*_el9_x86_64/ && sudo ./install-el9.sh
 ```
 
-Only one Federation Hub bundle in `~/Downloads`, please: with two, the `*`
-matches both. Delete the old one, or type the full name.
+Keep only one Federation Hub bundle in `~/Downloads`: with two, the `*`
+matches both. The TAK.gov file is somewhere else? Add
+`--artifact /path/to/the/file`.
 
-What happens:
+It checks the bundle, finds the TAK.gov file (or tells you which one is
+missing and waits), asks for the hub's address, installs everything from
+the bundle with no internet, opens ports 9100-9102 and connects Raven.
 
-1. It checks the Federation Hub bundle is complete.
-2. It finds the TAK.gov Federation Hub file in `~/Downloads`. If it is not
-   there, it tells you which file is missing and waits: copy it there and
-   press Enter, or type its path.
-3. It asks for the hub's **address**: the name or IP address Raven and other
-   servers will use. **With no DNS, type the server's IP address.**
-4. It installs everything from the bundle (no internet), sets up the hub,
-   opens ports 9100-9102 and connects Raven to it.
+## What the installer sets up
 
-At the end it shows the admin page (`https://<address>:9100`) and where the
-`fedhub-admin.p12` login certificate and its password are. Raven's admins can
-also download that certificate from Raven.
+Every step checks first and only does what is missing, so it is always
+safe to run again.
 
-The TAK.gov Federation Hub file is somewhere else? Give its path:
+| Part | What you get |
+| --- | --- |
+| **Federation Hub** | From the `.deb` or `.rpm`: the `federation-hub` systemd service, which restarts the hub if it dies. From the Docker `.zip`: two containers (`fedhub-<ver>` and `fedhub-db-<ver>`), started at boot. |
+| **MongoDB** | MongoDB 8, with a password. On a CPU without AVX, MongoDB 4.4 in a container that only this server can reach. |
+| **Java** | Java 17 for Federation Hub 5.8, Java 25 for 5.9, made the default `java`. |
+| **Certificates** | The hub's own CA (`C4Raven-FedHub-CA`), kept apart from Raven's CA. A server certificate for your address, an admin login certificate (`fedhub-admin.p12`) and the certificate Raven connects with. |
+| **Policy** | The hub's own CA added to the active federation policy, so Raven's connection is accepted. |
+| **Firewall** | 9100-9102/tcp opened in ufw or firewalld, if either is on. |
+| **Raven** | Raven's Federation Hub settings, a copy of the certificates and the `fedhub_bridge` service. |
+
+Paths, the service unit, Docker and Podman, and more:
+[details](docs/details.md).
+
+## After the install
+
+1. **Open Raven's Federation Hub page** and click **Connect a server**. A
+   five-step guide swaps CA files with the other admin, agrees who
+   connects to whom, and sets up the hub policy. It works for another
+   Raven or for a TAK Server that runs TAK Federation Hub.
+2. **Route users.** Since Raven 2.5.27 nothing is shared until you do: on
+   the **Users routing** tab, tick local users and click **Add selected**
+   on a partner's card. Only those users send to that partner and receive
+   what it sends.
+
+   <p align="center"><img src="docs/images/users-routing.jpg" alt="Raven's Users routing tab: local users on the left, one card per partner server" width="640"></p>
+
+3. **Native admin console (optional):** `https://<address>:9100`, logged
+   in with `fedhub-admin.p12`. Raven's admins can download it, with its
+   password, from Raven's Federation Hub page after a 2FA check.
+
+Guides:
+[Connecting Raven servers](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation.md) ·
+[Connect Raven to a TAK Server](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation-tak-server.md) ·
+[User guide](https://c4-raven.github.io/guide/)
+
+## Check, upgrade, repair
+
+Online (`~/c4raven-updater`, or `/usr/local/lib/c4raven-updater` on the
+Rocky downloads):
 
 ```bash
-sudo ./install.sh --artifact /path/to/takserver-fed-hub_<ver>_all.deb          # Ubuntu
-sudo ./install-el9.sh --artifact /path/to/takserver-fed-hub-<ver>.noarch.rpm   # Rocky
+./install-fedhub.sh --check                    # is it installed and connected? Changes nothing.
+./install-fedhub.sh --artifact /path/to/newer  # upgrade to a newer TAK.gov file
+./install-fedhub.sh --repair-unit              # an old federation-hub.service that never restarts
 ```
 
-On Rocky the `.rpm` is best: the hub runs as a normal service. The Docker
-`.zip` works too; the hub then runs in Podman containers.
-
-### Check it, run it again, upgrade it
+Offline:
 
 ```bash
 sudo RAVEN_OFFLINE_INSTALL=1 /usr/local/lib/c4raven-fedhub-offline/updater/install-fedhub.sh --check
 ```
 
-- **It stopped?** Fix what it says and run the same command again. It only
-  does what is still missing.
-- **Upgrade Federation Hub:** put the newer TAK.gov Federation Hub file in
-  `~/Downloads` and run the command again.
+To upgrade offline, put the newer TAK.gov file in `~/Downloads` and run
+the bundle's `install.sh` (or `install-el9.sh`) again. Stopped partway?
+Fix what it says and run the same command again.
 
-### Good to know
+Raven's own updates (`update.sh`, `c4raven-update`) check the hub too, and
+reconnect Raven to it when needed.
+
+## Good to know
 
 - **CPU without AVX** (for example a Proxmox VM whose processor type is not
-  "host"): current MongoDB can't run there. The installer then uses the
-  MongoDB 4.4 in the bundle, in a Podman container. 4.4 no longer gets
-  security fixes, so it only accepts connections from that server, with a
-  password.
+  "host"): MongoDB 5 and newer can't run there, so the hub's database is
+  MongoDB 4.4 in a container. 4.4 no longer gets security fixes, so it only
+  accepts connections from this server, with a password.
 - **Ubuntu 26.04** (Linux 6.19 to 7.0.13): MongoDB 8 refuses to start on
   these kernels. The installer adds a MongoDB setting that lets it start.
-- **A `.deb` on Rocky** won't work: that is the Ubuntu file. Bring the
-  `.rpm` or the Docker `.zip`.
-- **A hub already running from the Docker `.zip`** keeps using the `.zip`
-  (the two can't run side by side). Bring the newer `.zip` to upgrade it.
+- **A `.deb` on Rocky** or an `.rpm` on Ubuntu won't install. Bring the
+  file for your system.
+- **The Docker `.zip` with no internet** works on Rocky (Podman) only. On
+  Ubuntu, bring the `.deb`.
+- **A hub already running from the Docker `.zip`** keeps using the `.zip`.
+  Bring the newer `.zip` to upgrade it.
 
-### Building the bundles
+## More
 
-On a connected Ubuntu computer:
+[docs/details.md](docs/details.md) has the rest: how the hub is built, the
+files and paths, troubleshooting, security notes, known Federation Hub
+issues, removing the hub, building the offline bundles, and the original
+manual scripts in this repo.
 
-```bash
-VERSION=2.5.26 ./tools/build-offline.sh   # use the Raven release's version
-# optional: FEDHUB_DEB=/path/to/takserver-fed-hub_X_all.deb proves the bundle
-# can install it (it is never copied into the bundle)
-```
+<table>
+<tr>
+<td><img src="docs/screenshots/policy-manager.jpg" alt="Federation Hub's own Policy Manager"></td>
+<td><img src="docs/screenshots/ca-manager.jpg" alt="Federation Hub's own CA Manager"></td>
+</tr>
+<tr>
+<td align="center"><sub>Federation Hub's own console: Policy Manager</sub></td>
+<td align="center"><sub>Federation Hub's own console: CA Manager</sub></td>
+</tr>
+</table>
 
-The EL9 bundle is built on Rocky 9 (a container is fine):
-`VERSION=2.5.26 ./tools/build-offline-el9.sh` (optional `FEDHUB_RPM=` and
-`FEDHUB_ZIP=` prove it fits those TAK.gov files; neither is copied in).
+## Community and support
 
-## Verifying the install
+- **Docs and user guide**: [c4-raven.github.io](https://c4-raven.github.io)
+- **Raven installer**: [c4raven-server-setup](https://github.com/C4-Raven/c4raven-server-setup)
+- **Updater and repair scripts**: [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)
+- **Discord**: questions, help and release news: [discord.gg/CxwzMQChP3](https://discord.gg/CxwzMQChP3)
+- **Website**: [c4raven.net](https://c4raven.net)
+- **Email**: [support@c4raven.net](mailto:support@c4raven.net)
+- **Security issues**: please email rather than posting in Discord, so a fix
+  can ship before the details are public
 
-After step 4, confirm all three ports actually came up:
+## Licensing
 
-```bash
-sudo systemctl status federation-hub --no-pager
-sudo ss -tlnp | grep -E ':(9100|9101|9102)\b'
-```
-
-You should see the broker log lines for both federation protocol versions
-starting, and the UI logging that Jetty started with an SSL connector on
-`9100`. If `9100` never appears, check `journalctl -u federation-hub` for a
-port conflict (see [Troubleshooting](#troubleshooting)).
-
-## After install
-
-- Native admin console: `https://<your-host>:9100` (requires the generated
-  `fedhub-admin.p12` client certificate for mTLS login -- see step 3's output
-  for where that and its password land).
-- Federation broker ports: `9101` (v1) and `9102` (v2).
-- Generated secrets (Mongo password, keystore/truststore passwords) live in
-  `/opt/tak/federation-hub/certs/.fedhub-cert-passwords` and inside the
-  written config files -- back these up somewhere safe, they aren't
-  reproducible without regenerating certs from scratch.
-
-See [`C4-Raven/c4raven-ui`](https://github.com/C4-Raven/c4raven-ui)'s
-[Federation Hub tab](https://github.com/C4-Raven/c4raven-ui/tree/master/docs/federation-hub)
-for a Raven-styled admin UI that talks to the same instance without needing
-that client certificate for everyday use.
-
-## Federating with a partner
-
-Federation trust is mutual and CA-based -- there's no single "add a
-federation partner" button, it's a two-sided cert exchange plus, optionally,
-an outbound connection:
-
-1. **Exchange CAs.** From CA Manager (or the Raven UI's CA Groups tab),
-   export this hub's own CA and send it to the partner; have them send you
-   theirs. Each side uploads the other's CA under *Add New Certificate
-   Authority* / *Add CA*.
-2. **Decide connection direction.** If the partner is going to dial in to
-   you, nothing further is needed on your side once their CA is trusted --
-   they configure the outgoing connection pointed at your broker's `9101` or
-   `9102`. If you're dialing out to them instead, add an **Outgoing**
-   connection in Policy Manager (or Raven's Federations tab) with their
-   broker's host and port.
-3. **Draw the policy.** In Policy Manager, drag a line between the CA
-   group/outgoing connection nodes to create a data-sharing rule. Rules can
-   allow all groups through, or restrict to specific TAK groups by name.
-4. **Watch it connect.** Active Connections (Policy Manager's Matrix view, or
-   Metrics Dashboard) will show the peer once the TLS handshake and policy
-   match up on both ends.
-
-## Troubleshooting
-
-| Symptom | Likely cause |
-| --- | --- |
-| `federation-hub` shows `failed` and never comes back after a crash or `kill` | Installed with an older `04-finish-and-start.sh`, whose unit had no `Restart=`. Upgrade the unit with [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)'s `./install-fedhub.sh --repair-unit` (or re-create it from the current `04-finish-and-start.sh`), then `sudo systemctl start federation-hub`. |
-| `federation-hub` service fails to start, no port `9100` in `ss` output | Something else already holds the port the UI's leftover default connector wants -- see [Known issues](#known-issues-in-this-federation-hub-release). |
-| MongoDB connection refused in the broker/UI logs | `02-mongo-auth.sh` didn't complete, or MongoDB was restarted with a different config afterward -- check `sudo systemctl status mongod`. |
-| Browser shows "not secure" on the admin console | Expected -- the server cert is signed by this hub's own dedicated CA, not a public one, so no browser will trust it by default. Import `fedhub-admin.p12` as a client cert; that's what actually gates login, separately from the server cert's trust. |
-| Admin console asks for a client certificate you don't have | You need `fedhub-admin.p12` (from step 3) imported into your browser or OS certificate store, plus its password from `.fedhub-cert-passwords`. |
-| A partner's connection never shows as active | Confirm both sides actually uploaded each other's CA (not just generated their own), and that the outgoing side's host/port match the broker's real listening address. |
-
-## Security notes
-
-- The Federation Hub CA is deliberately **separate** from any CA already used
-  for TAK Server / EUD client certs on the same box, so a compromise of one
-  doesn't automatically extend trust to the other.
-- `fedhub-admin.p12` is a full client identity with admin rights to the
-  console -- treat it like a root credential. Copy it off the server over a
-  secure channel, not left sitting in a shared Downloads folder.
-- Generated passwords (Mongo, keystore, truststore) are stored in plaintext
-  in `.fedhub-cert-passwords` and the Federation Hub config YAML files,
-  readable by whichever local user Federation Hub runs as. This is how the
-  package itself is designed to work -- there's no external secrets manager
-  integration -- so treat filesystem access to that user as equivalent to
-  having those credentials.
-
-## Known issues in this Federation Hub release
-
-Found while building the above:
-
-- The UI service's embedded web server doesn't fully release its default
-  Spring Boot connector before adding its own TLS one, so if anything else on
-  the box already holds port 8080 (common -- e.g. an existing TAK Server
-  install's insecure HTTP listener), the whole UI service fails to start.
-  Worked around here by pointing `server.port`/`server.address` at an
-  internal, loopback-only port via JVM system properties in
-  `federation-hub-ui.sh`, rather than changing anything else on the box.
-- The bundled Keycloak/OAuth login option is broken: the login flow completes
-  and Keycloak issues a token with the correct claims, but Federation Hub's
-  own session validation still rejects it afterward. mTLS with the generated
-  admin client cert is the only working login path in this release.
-
-## Uninstalling
-
-There's no automated teardown script here (the install is destructive enough
--- a fresh CA, a Mongo user, a systemd service -- that a blind uninstall
-script would be riskier than doing it deliberately). To remove by hand:
-
-```bash
-sudo systemctl disable --now federation-hub
-sudo apt remove takserver-fed-hub
-# back up first if you want to keep them:
-sudo rm -rf /opt/tak/federation-hub
-```
-
-MongoDB and its data are left untouched, since other things on the box may
-depend on it -- remove that separately if it's no longer needed.
+Federation Hub is licensed by [TAK.gov](https://tak.gov) and is never
+included here: each server's admin downloads it with their own TAK.gov
+account. The offline bundles hold MongoDB, OpenJDK, Podman and their
+dependencies, unchanged from their publishers, under those projects'
+licences.
