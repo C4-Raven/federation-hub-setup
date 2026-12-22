@@ -44,8 +44,9 @@
 
 **TAK Federation Hub** links separate TAK servers, so people on one server
 see the positions, chat and map data of people on another. This repo adds
-it to a [C4 Raven](https://github.com/C4-Raven/c4raven-server-setup) TAK
-server, with or without internet, on **Ubuntu** or **Rocky / Alma / RHEL 9**.
+it to a [C4 Raven](https://github.com/C4-Raven/c4raven-server-setup) server
+(a free, open-source, self-hosted TAK server for ATAK, iTAK, WinTAK and
+TAKX), with or without internet, on **Ubuntu** or **Rocky / Alma / RHEL 9**.
 
 You download Federation Hub from TAK.gov. Raven's installer then sets up
 everything around it: MongoDB, the right Java, the hub's own certificate
