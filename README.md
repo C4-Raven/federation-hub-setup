@@ -326,7 +326,7 @@ licences.
 
 ## About CROW
 
-Raven began as a fork of [OpenTAKServer](https://github.com/brian7704/OpenTAKServer)
+CROW began as a fork of [OpenTAKServer](https://github.com/brian7704/OpenTAKServer)
 and [OpenTAKServer-UI](https://github.com/brian7704/OpenTAKServer-UI)
 by Brian Wallen and contributors (GPL-3.0), and we thank them for the
 foundation. Since August 2026, C4 Raven has rewritten and extended almost all
