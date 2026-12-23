@@ -320,3 +320,13 @@ included here: each server's admin downloads it with their own TAK.gov
 account. The offline bundles hold MongoDB, OpenJDK, Podman and their
 dependencies, unchanged from their publishers, under those projects'
 licences.
+
+## About Raven
+
+Raven began as a fork of [OpenTAKServer](https://github.com/brian7704/OpenTAKServer)
+and [OpenTAKServer-UI](https://github.com/brian7704/OpenTAKServer-UI)
+by Brian Wallen and contributors (GPL-3.0), and we thank them for the
+foundation. Since August 2026, C4 Raven has rewritten and extended almost all
+of the code, and added its own Federation Hub support, security features,
+onboarding and a redesigned web interface. The Federation Hub integration is
+C4 Raven's own work, not part of OpenTAKServer.
