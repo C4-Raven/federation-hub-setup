@@ -5,6 +5,9 @@ how Federation Hub is built, where everything goes, troubleshooting,
 security notes, known Federation Hub issues, removing the hub, building the
 offline bundles, and the original manual scripts.
 
+CROW is the free, open-source TAK server by C4 Raven. Commands, file names, services and
+some screens still say `raven` or **Raven**: that is the same software.
+
 The installer itself is c4raven-updater's `install-fedhub.sh`. Its own
 guide covers every question, option and setting:
 [c4raven-updater: Federation Hub](https://github.com/C4-Raven/c4raven-updater/blob/master/docs/details.md#federation-hub).
@@ -30,10 +33,10 @@ Apache Ignite cluster (not a network service):
 
 | Process | Role |
 | --- | --- |
-| **Broker** | Speaks the federation protocol to other hubs over TLS: port `9101` (v1) and `9102` (v2). Raven's `fedhub_bridge` connects here too, on 9102. |
+| **Broker** | Speaks the federation protocol to other hubs over TLS: port `9101` (v1) and `9102` (v2). CROW's `fedhub_bridge` connects here too, on 9102. |
 | **Policy manager** | Owns the federation policy: which CAs are trusted, which outgoing connections exist, and what may flow between them. |
 | **Plugin manager** | Tracks plugins that extend what the hub does with federated data. |
-| **UI** | The hub's own admin console and REST API on port `9100`, with client-certificate (mTLS) login. Raven's Federation Hub page talks to this API with its own admin certificate, so you don't need one in your browser. |
+| **UI** | The hub's own admin console and REST API on port `9100`, with client-certificate (mTLS) login. CROW's Federation Hub page talks to this API with its own admin certificate, so you don't need one in your browser. |
 
 Policies, CA groups and plugins live in MongoDB. The YAML files under
 `/opt/tak/federation-hub/configs/` hold connection settings and secrets,
@@ -49,8 +52,8 @@ not the policy itself.
 | CA and certificates | `/opt/tak/federation-hub/certs/files/`: `ca.pem`, the server certificate for your address, `fedhub-admin.p12`, `raven-federate.*` |
 | Certificate passwords | `/opt/tak/federation-hub/certs/.fedhub-cert-passwords` (`PASS=` is the `.p12` import password) |
 | Database | `/var/lib/mongodb` (MongoDB 8), `/var/lib/fedhub-docker-mongodb` (Docker `.zip`), `/var/lib/fedhub-mongodb44` (CPU without AVX) |
-| Raven's side | the `RAVEN_FEDHUB_*` settings in `config.yml`, certificates in Raven's data folder under `fedhub/`, `fedhub_bridge.service` |
-| Answers remembered | `.install-answers` in Raven's home folder (`/crw/raven` or `/opt/raven`) |
+| CROW's side | the `RAVEN_FEDHUB_*` settings in `config.yml`, certificates in CROW's data folder under `fedhub/`, `fedhub_bridge.service` |
+| Answers remembered | `.install-answers` in CROW's home folder (`/crw/raven` or `/opt/raven`) |
 | Offline set-up scripts | `/usr/local/lib/c4raven-fedhub-offline/updater/` |
 
 ## Java and MongoDB
@@ -113,7 +116,7 @@ sudo ss -tlnp | grep -E ':(9100|9101|9102)\b'
 ```
 
 `--check` changes nothing. Exit code 0 means installed and connected to
-Raven, 3 not installed, 4 installed but Raven not connected (it says why).
+CROW, 3 not installed, 4 installed but CROW not connected (it says why).
 
 The hub takes a while to start: on a small VM, up to a few minutes for all
 four Java processes.
@@ -126,17 +129,17 @@ four Java processes.
 | No port `9100` in `ss` | Check `journalctl -u federation-hub`. A port clash on 8080 is fixed by running `./install-fedhub.sh` again. |
 | MongoDB connection refused in the hub's logs | `sudo systemctl status mongod`. On Ubuntu 26.04, run `./install-fedhub.sh` again: it adds the kernel setting MongoDB needs. |
 | mongod dies at once on a VM | The CPU has no AVX. Run `./install-fedhub.sh` again: it moves to MongoDB 4.4 in a container. Or set the VM's processor type to "host". |
-| Raven's Federation Hub page says the bridge is down | `./install-fedhub.sh --check` says what is missing. Raven's page also has a **Restart bridge** button. |
-| A partner never shows as connected | Both sides must have uploaded each other's CA, only one side may dial, and the dialling side must reach the other's port 9102. Raven's **Check connection** lists each check and its fix. |
-| A partner is connected but nothing arrives | No users are routed to it. Open **Federation Hub** > **Users routing** in Raven. |
+| CROW's Federation Hub page says the bridge is down | `./install-fedhub.sh --check` says what is missing. CROW's page also has a **Restart bridge** button. |
+| A partner never shows as connected | Both sides must have uploaded each other's CA, only one side may dial, and the dialling side must reach the other's port 9102. CROW's **Check connection** lists each check and its fix. |
+| A partner is connected but nothing arrives | No users are routed to it. Open **Federation Hub** > **Users routing** in CROW. |
 | The browser says "not secure" on port 9100 | Expected: the hub's certificate comes from its own CA, not a public one. |
-| Port 9100 asks for a certificate you don't have | Import `fedhub-admin.p12` (password: `PASS=` in `.fedhub-cert-passwords`), or download it from Raven's Federation Hub page. |
+| Port 9100 asks for a certificate you don't have | Import `fedhub-admin.p12` (password: `PASS=` in `.fedhub-cert-passwords`), or download it from CROW's Federation Hub page. |
 
 Still stuck? Ask in [Discord](https://discord.gg/CxwzMQChP3).
 
 ## Security notes
 
-- The hub's CA (`C4Raven-FedHub-CA`) is **separate** from Raven's own CA,
+- The hub's CA (`C4Raven-FedHub-CA`) is **separate** from CROW's own CA,
   so trust given to a partner hub never extends to your devices'
   certificates.
 - `fedhub-admin.p12` gives full admin rights to the hub. Treat it like a
@@ -158,11 +161,11 @@ Still stuck? Ask in [Discord](https://discord.gg/CxwzMQChP3).
   `federation-hub-ui.sh`.
 - **Keycloak / OAuth login doesn't work.** Keycloak issues a valid token,
   but Federation Hub's own session check still rejects it. Client
-  certificate login is the only way in, which is why Raven's Federation Hub
+  certificate login is the only way in, which is why CROW's Federation Hub
   page holds an admin certificate for you.
 - **Federation Hub 5.9** refuses a partner certificate without the
   server-auth use, and installs its `config.cfg` read-only. The installer
-  reissues Raven's certificates for 5.9 when needed (the old files are
+  reissues CROW's certificates for 5.9 when needed (the old files are
   kept).
 
 ## Removing the hub
@@ -191,14 +194,14 @@ The database (`/var/lib/fedhub-docker-mongodb`) and the release folders
 under `/opt/fedhub-docker` are kept until you delete them.
 
 MongoDB and its data are left alone in every case. Remove them separately
-if nothing else needs them. Raven keeps its Federation Hub settings and
+if nothing else needs them. CROW keeps its Federation Hub settings and
 shows the hub as unreachable.
 
 ## Building the offline bundles
 
-The bundles carry the same version as the Raven release they go with
+The bundles carry the same version as the CROW release they go with
 (`federation-hub-offline_<ver>_<system>.tar`). Attach them to both this
-repo's release and the Raven setup release.
+repo's release and the CROW setup release.
 
 **Ubuntu** (noble, questing and resolute, on a connected Ubuntu computer):
 
@@ -229,7 +232,7 @@ installs anything. The bundle's own `README.txt` is
 ## The original manual scripts
 
 `01-base-install.sh` to `04-finish-and-start.sh` are the four scripts this
-repo started with. **They are not maintained and are not how Raven
+repo started with. **They are not maintained and are not how CROW
 installs the hub.** They were written for one Ubuntu server: the `.deb`
 path and the host name are fixed inside them, and they install MongoDB 7
 and Java 17 only. They are kept as a record of the manual steps.

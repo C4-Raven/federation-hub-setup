@@ -6,7 +6,18 @@
   </picture>
 </p>
 
-<h3 align="center">Link your C4 Raven server to other TAK servers with TAK Federation Hub</h3>
+# Federation Hub for CROW, the free, open-source TAK server
+
+**TAK Federation Hub** links separate TAK servers, so people on one server see
+the positions, chat and map data of people on another. This repo adds it to
+**CROW, the free, open-source, self-hosted TAK server by C4 Raven** for ATAK,
+iTAK, WinTAK and TAKX, with or without internet, on **Ubuntu** or
+**Rocky / Alma / RHEL 9**. No CROW server yet?
+[Install one](https://github.com/C4-Raven/c4raven-server-setup#install), or read
+[how TAK server federation works](https://c4-raven.github.io/tak-server-federation.html).
+
+The commands, file names, services and some screens still say `raven` or
+**Raven**. That is the same software: CROW.
 
 <p align="center">
   <a href="https://c4-raven.github.io"><img src="https://img.shields.io/badge/docs-c4--raven.github.io-1f2937?style=flat-square" alt="Docs"></a>
@@ -30,28 +41,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/connection-map.jpg" alt="Raven's Federation Hub connection map: this Raven linked to another Raven and two TAK Servers" width="400">
-  <img src="docs/images/connect-a-server.png" alt="Raven's Connect a server guide, step 1: choose Raven or TAK Server" width="400">
+  <img src="docs/images/connection-map.jpg" alt="CROW's Federation Hub connection map: this CROW server linked to another CROW server and two TAK Servers" width="400">
+  <img src="docs/images/connect-a-server.png" alt="CROW's Connect a server guide, step 1: choose Raven or TAK Server" width="400">
 </p>
 
 <p align="center">
-  <sub>Raven's Federation Hub page: the connection map · Connect a server</sub>
+  <sub>CROW's Federation Hub page: the connection map · Connect a server</sub>
 </p>
 
 ---
 
-# Federation Hub for C4 Raven
-
-**TAK Federation Hub** links separate TAK servers, so people on one server
-see the positions, chat and map data of people on another. This repo adds
-it to a [C4 Raven](https://github.com/C4-Raven/c4raven-server-setup) server
-(a free, open-source, self-hosted TAK server for ATAK, iTAK, WinTAK and
-TAKX), with or without internet, on **Ubuntu** or **Rocky / Alma / RHEL 9**.
-
-You download Federation Hub from TAK.gov. Raven's installer then sets up
+You download Federation Hub from TAK.gov. CROW's installer then sets up
 everything around it: MongoDB, the right Java, the hub's own certificate
-authority and certificates, its service, the firewall, and Raven's
-connection to it. After that you manage it from Raven's web console.
+authority and certificates, its service, the firewall, and CROW's
+connection to it. After that you manage it from CROW's web console.
 
 > [!NOTE]
 > **This repo does not contain Federation Hub.** Federation Hub is licensed
@@ -59,32 +62,32 @@ connection to it. After that you manage it from Raven's web console.
 > This repo holds the **offline bundles** (everything the hub needs, for a
 > server with no internet) and the guides. The set-up itself is
 > [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)'s
-> `install-fedhub.sh`, which Raven's installer runs for you.
+> `install-fedhub.sh`, which CROW's installer runs for you.
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  phones["ATAK · iTAK · WinTAK"] --> raven["C4 Raven"]
+  phones["ATAK · iTAK · WinTAK"] --> raven["CROW"]
   raven -- "fedhub_bridge<br/>(port 9102)" --> hub["Federation Hub<br/>on the same server"]
-  hub <-- "9101 / 9102" --> p1["Partner Raven<br/>(its own hub)"]
+  hub <-- "9101 / 9102" --> p1["Partner CROW server<br/>(its own hub)"]
   hub <-- "9101 / 9102" --> p2["TAK Server<br/>(its own Federation Hub)"]
   admin["Admin's browser"] -. "9100 (optional)" .-> hub
 ```
 
-- Raven and the hub run on the **same server**. Raven connects to its hub
+- CROW and the hub run on the **same server**. CROW connects to its hub
   through `fedhub_bridge`.
 - Each partner runs its own hub. Hubs trust each other by swapping their
   CA files, then one side connects to the other on port 9102 (9101 for
   older partners).
-- You manage partners and sharing from **Raven's Federation Hub page**.
+- You manage partners and sharing from **CROW's Federation Hub page**.
   The hub's own admin console on port 9100 is there if you need it.
 
 ## What you need
 
 | | |
 | --- | --- |
-| **Raven** | A C4 Raven server, already installed or being installed (Raven 2.5.29 is current). Raven on top of a TAK.gov TAK Server uses that server's own federation instead. |
+| **CROW** | A CROW server, already installed or being installed (CROW 2.5.29 is current). CROW on top of a TAK.gov TAK Server uses that server's own federation instead. |
 | **System** | Ubuntu 24.04, 25.10 or 26.04 (amd64), or Rocky / Alma / RHEL 9 (x86_64). |
 | **Federation Hub** | 5.8 or 5.9, from your [TAK.gov](https://tak.gov) account. |
 | **Ports** | 9100-9102/tcp. The installer opens them in ufw or firewalld when either is on. |
@@ -112,16 +115,16 @@ and makes it the default `java`.
 
 ## Install with internet
 
-**Easiest: before you install Raven.** Put the TAK.gov file in
+**Easiest: before you install CROW.** Put the TAK.gov file in
 `~/Downloads`, then
-[install Raven](https://github.com/C4-Raven/c4raven-server-setup#install).
+[install CROW](https://github.com/C4-Raven/c4raven-server-setup#install).
 The installer finds the file and sets Federation Hub up as its last step
 (on Rocky it asks first).
 
-**Raven already installed?** Put the file in `~/Downloads` and run, as
+**CROW already installed?** Put the file in `~/Downloads` and run, as
 your normal sudo user (not `root`, not `raven`):
 
-| Raven installed with | Run |
+| CROW installed with | Run |
 | --- | --- |
 | `install.sh` or the `.deb` (Ubuntu) | `cd ~/c4raven-updater && git pull --ff-only && ./install-fedhub.sh` |
 | The Rocky / RHEL 9 downloads | `bash /usr/local/lib/c4raven-updater/install-fedhub.sh` |
@@ -136,11 +139,11 @@ what to answer:
 
 ## Install with no internet
 
-You need three files, all for the same system and the same Raven version:
+You need three files, all for the same system and the same CROW version:
 
 | Name in these steps | File | Where to get it |
 | --- | --- | --- |
-| **the Raven server bundle** | `c4raven-server-offline_<ver>_<system>.tar` | [c4raven-server-setup Releases](https://github.com/C4-Raven/c4raven-server-setup/releases/latest) |
+| **the CROW server bundle** | `c4raven-server-offline_<ver>_<system>.tar` | [c4raven-server-setup Releases](https://github.com/C4-Raven/c4raven-server-setup/releases/latest) |
 | **the Federation Hub bundle** | `federation-hub-offline_<ver>_<system>.tar` | [Releases](https://github.com/C4-Raven/federation-hub-setup/releases/latest) on this repo |
 | **the TAK.gov Federation Hub file** | Ubuntu: `takserver-fed-hub_<ver>_all.deb`<br>Rocky: `takserver-fed-hub-<ver>.noarch.rpm` (best) or the Docker `.zip` | [TAK.gov](https://tak.gov) |
 
@@ -176,12 +179,12 @@ Not sure? Run `. /etc/os-release; echo "$PRETTY_NAME"` on the server.
    cp /media/usb/takserver-fed-hub* ~/Downloads/
    ```
 
-3. **Install Raven** with the Raven server bundle
+3. **Install CROW** with the CROW server bundle
    ([how](https://github.com/C4-Raven/c4raven-server-setup#no-internet-on-the-server)).
    It finds the Federation Hub bundle in `~/Downloads`, asks whether to
    install Federation Hub, and does the next step for you.
 
-Raven already installed? Run the Federation Hub bundle yourself:
+CROW already installed? Run the Federation Hub bundle yourself:
 
 **Ubuntu**
 
@@ -203,7 +206,7 @@ matches both. The TAK.gov file is somewhere else? Add
 
 It checks the bundle, finds the TAK.gov file (or tells you which one is
 missing and waits), asks for the hub's address, installs everything from
-the bundle with no internet, opens ports 9100-9102 and connects Raven.
+the bundle with no internet, opens ports 9100-9102 and connects CROW.
 
 ## What the installer sets up
 
@@ -215,34 +218,34 @@ safe to run again.
 | **Federation Hub** | From the `.deb` or `.rpm`: the `federation-hub` systemd service, which restarts the hub if it dies. From the Docker `.zip`: two containers (`fedhub-<ver>` and `fedhub-db-<ver>`), started at boot. |
 | **MongoDB** | MongoDB 8, with a password. On a CPU without AVX, MongoDB 4.4 in a container that only this server can reach. |
 | **Java** | Java 17 for Federation Hub 5.8, Java 25 for 5.9, made the default `java`. |
-| **Certificates** | The hub's own CA (`C4Raven-FedHub-CA`), kept apart from Raven's CA. A server certificate for your address, an admin login certificate (`fedhub-admin.p12`) and the certificate Raven connects with. |
-| **Policy** | The hub's own CA added to the active federation policy, so Raven's connection is accepted. |
+| **Certificates** | The hub's own CA (`C4Raven-FedHub-CA`), kept apart from CROW's CA. A server certificate for your address, an admin login certificate (`fedhub-admin.p12`) and the certificate CROW connects with. |
+| **Policy** | The hub's own CA added to the active federation policy, so CROW's connection is accepted. |
 | **Firewall** | 9100-9102/tcp opened in ufw or firewalld, if either is on. |
-| **Raven** | Raven's Federation Hub settings, a copy of the certificates and the `fedhub_bridge` service. |
+| **CROW** | CROW's Federation Hub settings, a copy of the certificates and the `fedhub_bridge` service. |
 
 Paths, the service unit, Docker and Podman, and more:
 [details](docs/details.md).
 
 ## After the install
 
-1. **Open Raven's Federation Hub page** and click **Connect a server**. A
+1. **Open CROW's Federation Hub page** and click **Connect a server**. A
    five-step guide swaps CA files with the other admin, agrees who
    connects to whom, and sets up the hub policy. It works for another
-   Raven or for a TAK Server that runs TAK Federation Hub.
-2. **Route users.** Since Raven 2.5.27 nothing is shared until you do: on
+   CROW server or for a TAK Server that runs TAK Federation Hub.
+2. **Route users.** Since CROW 2.5.27 nothing is shared until you do: on
    the **Users routing** tab, tick local users and click **Add selected**
    on a partner's card. Only those users send to that partner and receive
    what it sends.
 
-   <p align="center"><img src="docs/images/users-routing.jpg" alt="Raven's Users routing tab: local users on the left, one card per partner server" width="640"></p>
+   <p align="center"><img src="docs/images/users-routing.jpg" alt="CROW's Users routing tab: local users on the left, one card per partner server" width="640"></p>
 
 3. **Native admin console (optional):** `https://<address>:9100`, logged
-   in with `fedhub-admin.p12`. Raven's admins can download it, with its
-   password, from Raven's Federation Hub page after a 2FA check.
+   in with `fedhub-admin.p12`. CROW's admins can download it, with its
+   password, from CROW's Federation Hub page after a 2FA check.
 
 Guides:
-[Connecting Raven servers](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation.md) ·
-[Connect Raven to a TAK Server](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation-tak-server.md) ·
+[Connecting CROW servers](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation.md) ·
+[Connect CROW to a TAK Server](https://github.com/C4-Raven/c4raven-server-setup/blob/master/docs/federation-tak-server.md) ·
 [User guide](https://c4-raven.github.io/guide/)
 
 ## Check, upgrade, repair
@@ -266,8 +269,8 @@ To upgrade offline, put the newer TAK.gov file in `~/Downloads` and run
 the bundle's `install.sh` (or `install-el9.sh`) again. Stopped partway?
 Fix what it says and run the same command again.
 
-Raven's own updates (`update.sh`, `c4raven-update`) check the hub too, and
-reconnect Raven to it when needed.
+CROW's own updates (`update.sh`, `c4raven-update`) check the hub too, and
+reconnect CROW to it when needed.
 
 ## Good to know
 
@@ -305,7 +308,7 @@ manual scripts in this repo.
 ## Community and support
 
 - **Docs and user guide**: [c4-raven.github.io](https://c4-raven.github.io)
-- **Raven installer**: [c4raven-server-setup](https://github.com/C4-Raven/c4raven-server-setup)
+- **CROW installer**: [c4raven-server-setup](https://github.com/C4-Raven/c4raven-server-setup)
 - **Updater and repair scripts**: [c4raven-updater](https://github.com/C4-Raven/c4raven-updater)
 - **Discord**: questions, help and release news: [discord.gg/CxwzMQChP3](https://discord.gg/CxwzMQChP3)
 - **Website**: [c4raven.net](https://c4raven.net)
@@ -321,7 +324,7 @@ account. The offline bundles hold MongoDB, OpenJDK, Podman and their
 dependencies, unchanged from their publishers, under those projects'
 licences.
 
-## About Raven
+## About CROW
 
 Raven began as a fork of [OpenTAKServer](https://github.com/brian7704/OpenTAKServer)
 and [OpenTAKServer-UI](https://github.com/brian7704/OpenTAKServer-UI)
