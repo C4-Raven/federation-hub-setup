@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-# Federation Hub for CROW, the free, open-source TAK server
+# Federation Hub for CROW, the free, self-hosted TAK server
 
 **TAK Federation Hub** links separate TAK servers, so people on one server see
 the positions, chat and map data of people on another. This repo adds it to
